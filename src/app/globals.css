@@ -1,26 +1,33 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  color: #102242;
+  font-family: "Segoe UI", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
+
+button { cursor: pointer; }
+button:disabled { cursor: wait; opacity: .75; }
+button:focus-visible { outline: 3px solid #5796ff; outline-offset: 3px; }
+
+.paisagem {
+  margin: 16px 16px 16px 0;
+  border-radius: 26px;
+  background: #165bea url("/estrada.svg") center center / cover;
+}
+
+label { display: block; margin-bottom: 8px; font-size: 15px; font-weight: 600; }
+.campo {
+  display: flex;
+  gap: 12px;
+  padding: 0 4px 0 16px;
+  align-items: center;
+  height: 54px;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  color: #64748b;
+}
+.campo:focus-within { border-color: #165bea; box-shadow: 0 0 0 3px #165bea1a; }
+.campo svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+.campo input { flex: 1; width: 0; height: 100%; outline: none; color: #102242; }
+.campo input::placeholder { color: #68778d; }
