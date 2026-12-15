@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./comercial/estilos.css";
 
 body {
   color: #102242;

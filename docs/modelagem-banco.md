@@ -8,6 +8,12 @@ O responsável pelo projeto aplicou manualmente a migration 001 no SQL Editor do
 
 Em 15/12/2026, o [importador administrativo](importacao-catalogo.md#validação-no-supabase) confirmou a carga da versão `2026-12-14` pelo Session Pooler com certificado TLS validado. Uma conexão independente de leitura confirmou as [contagens das 25 tabelas](importacao-catalogo.md#contagens-no-supabase-após-o-commit), a integridade do catálogo e as cinco etapas do funil. P01 a P10 passaram antes e depois do COMMIT. Não reaplicar a migration nem repetir a carga inicial nesse ambiente.
 
+### Migration 002 e validação manual da área comercial
+
+O responsável pelo projeto confirmou a aplicação da [migration 002](../supabase/migrations/002_criar_negociacao.sql) no Supabase e conferiu o modo `SECURITY INVOKER` e as permissões de `public.criar_negociacao`. A função executa com os privilégios do chamador, sob RLS, e verifica o perfil de vendedor ativo vinculado a `auth.uid()`. Ela cria ou reutiliza os cadastros e insere a negociação em `novo_lead` na mesma transação.
+
+Na [validação manual da área comercial](area-comercial.md#validação-manual-no-ambiente-real), o vendedor acessou o painel e consultou o Hyundai Creta 2018 na FIPE. Após a criação conjunta, a conferência no PostgreSQL confirmou os R$ 77.829,00 em `veiculos.valor_fipe_centavos` como `7782900`, a titularidade do vendedor e os vínculos entre cliente, veículo e negociação. A negociação passou de `novo_lead` para `em_negociacao` e apareceu no funil. A verificação de reutilização terminou com a pré-seleção dos cadastros, sem criar outra negociação.
+
 ## Como uma emissão fica preservada
 
 Uma negociação pertence a um vendedor, reúne um cliente e um veículo e ocupa uma etapa do funil. Cada emissão cria uma linha em `cotacoes`. O preço de uma proposta antiga vem exclusivamente de `retrato`, mesmo se a configuração comercial, o veículo ou o perfil tiver mudado.
@@ -35,7 +41,7 @@ Todas as tabelas ficam em `public`, exceto a origem de importação e as funçõ
 | `perfis` | Cada perfil usa como PK e FK o ID de um único `auth.users`. Um usuário pode ainda não ter perfil. Cada vendedor deve ter uma base e WhatsApp comercial. Para o administrador ambos são opcionais. Nome, papel e situação ficam no perfil. |
 | `clientes` | Um vendedor atende vários clientes. Cada registro guarda nome, celular e e-mail. Não há unicidade global de contato entre carteiras. |
 | `veiculos` | Um cliente possui zero ou mais veículos. Cada veículo guarda placa, tipo, marca, modelo, ano opcional, FIPE em centavos e UF de circulação opcional. |
-| `etapas_funil` | Uma etapa contém muitas negociações. Ordem única e desfecho opcional de venda ou perda. Criar posteriormente, por exemplo, Novo lead, Cotação, Em negociação, Venda e Perdida. |
+| `etapas_funil` | Uma etapa contém muitas negociações. Ordem única e desfecho opcional de venda ou perda. A carga inicial criou Novo lead, Cotação, Em negociação, Venda e Perdida. |
 | `negociacoes` | Uma negociação aponta para um veículo do cliente, um vendedor e uma etapa atual. O mesmo veículo pode participar de várias negociações. Mover no funil altera a etapa. |
 | `cotacoes` | Uma negociação recebe zero ou mais emissões. Cada uma tem vendedor, número único, instante, data de cálculo, validade, status e retrato. |
 | `propostas` | Cada emissão com preço cria um link. A FK composta exige o vendedor da emissão e o status `ok`. A revogação tem data própria. |
@@ -148,8 +154,10 @@ A proposta utiliza UUID v4 aleatório gerado no banco. O link é uma credencial 
 
 ## Verificação local
 
+Os testes automatizados de [negociação](../tests/comercial/negociacao.test.ts) executam as migrations 001 e 002 em PGlite descartável com dados fictícios. Os testes de rollback, isolamento entre vendedores, gravação de novas negociações com cadastros existentes e movimentação por todas as etapas foram realizados apenas nesse ambiente local.
+
 Executar [emissao.sql](../supabase/tests/emissao.sql) como proprietário, apenas em banco local descartável com a migration aplicada e papéis do Supabase disponíveis. Com `psql` conectado a esse ambiente, usar `\set ON_ERROR_STOP on` e depois `\i supabase/tests/emissao.sql`. A suíte usa registros fictícios, alterna papéis e força uma falha no segundo INSERT com um gatilho de teste. O `ROLLBACK` final desfaz os registros e objetos de teste. Os números de sequência consumidos não são recuperados.
 
 ## Limites desta etapa
 
-A migration pressupõe ambiente Supabase com `auth.users`, `auth.uid()`, papéis padrão e permissão para habilitar `btree_gist`. Não provisiona usuários, etapas ou dados de catálogo. O importador cria as etapas e o catálogo. A validação local usou PostgreSQL embarcado com identificação e papéis simulados. Antes da publicação, verificar também o fluxo com sessões Supabase reais.
+A migration inicial pressupõe ambiente Supabase com `auth.users`, `auth.uid()`, papéis padrão e permissão para habilitar `btree_gist`. Não provisiona usuários, etapas ou dados de catálogo. O importador cria as etapas e o catálogo. A validação manual comercial com a sessão de vendedor não incluiu emissão de cotações ou propostas.

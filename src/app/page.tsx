@@ -2,12 +2,14 @@ import { redirect } from "next/navigation";
 import { ErroAcesso, exigirUsuario } from "../lib/auth/acesso";
 import { BotaoSair } from "./botao-sair";
 import { Marca } from "./marca";
+import { InicioComercial } from "./comercial/inicio";
 
 export default async function Inicio() {
   const perfil = await exigirUsuario().catch((erro: unknown) => {
     if (erro instanceof ErroAcesso) redirect("/login");
     throw erro;
   });
+  if (perfil.papel === "vendedor") return <InicioComercial />;
   const campos = [
     ["Identificador", perfil.id],
     ["Papel", perfil.papel === "administrador" ? "Administrador" : "Vendedor"],
