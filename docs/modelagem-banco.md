@@ -1,6 +1,12 @@
 # Banco de dados do Motor de Cotações
 
-Proposta para revisão. A [migration inicial](../supabase/migrations/001_schema_inicial.sql) cria a estrutura, sem dados. As fontes de requisitos são as seções 4 a 8 do playbook, o catálogo local e os [contratos TypeScript](../src/domain/cotacao/tipos.ts).
+A [migration inicial](../supabase/migrations/001_schema_inicial.sql) cria a estrutura, sem dados. As fontes de requisitos são as seções 4 a 8 do playbook, o catálogo local e os [contratos TypeScript](../src/domain/cotacao/tipos.ts).
+
+## Aplicação no Supabase
+
+O responsável pelo projeto aplicou manualmente a migration 001 no SQL Editor do Supabase e informou sucesso no PostgreSQL 17.12. As verificações no ambiente real confirmaram 24 tabelas públicas, uma privada, RLS nas 25 tabelas, 46 políticas, extensão `btree_gist` instalada e permissões corretas da RPC `emitir_cotacao`.
+
+Em 15/12/2026, o [importador administrativo](importacao-catalogo.md#validação-no-supabase) confirmou a carga da versão `2026-12-14` pelo Session Pooler com certificado TLS validado. Uma conexão independente de leitura confirmou as [contagens das 25 tabelas](importacao-catalogo.md#contagens-no-supabase-após-o-commit), a integridade do catálogo e as cinco etapas do funil. P01 a P10 passaram antes e depois do COMMIT. Não reaplicar a migration nem repetir a carga inicial nesse ambiente.
 
 ## Como uma emissão fica preservada
 
@@ -73,7 +79,7 @@ A UF do veículo preserva a sigla informada. Uma alteração no mapa de regionai
 - A composição e os preços da faixa são independentes. A R12 usa a interseção das mensalidades com os planos habilitados na regional. Excluir uma habilitação remove seus itens. Excluir uma tabela remove faixas e respectivas mensalidades. Nenhuma dessas ações se propaga às emissões.
 - Os índices atendem busca por regional e vigência, faixa e categoria, relacionamentos inversos, carteira, etapa, histórico por negociação e vendedor e consulta por token. As PKs e restrições únicas já criam índices.
 
-## Importação futura e montagem de Catalogo
+## Importação inicial e montagem de Catalogo
 
 ### Procedimento privilegiado
 
@@ -146,4 +152,4 @@ Executar [emissao.sql](../supabase/tests/emissao.sql) como proprietário, apenas
 
 ## Limites desta etapa
 
-A migration pressupõe ambiente Supabase com `auth.users`, `auth.uid()`, papéis padrão e permissão para habilitar `btree_gist`. Não provisiona usuários, etapas ou dados de catálogo. A validação local usou PostgreSQL embarcado com identificação e papéis simulados. Antes de publicação, verificar políticas com sessões Supabase reais, permissões do projeto e importação em ambiente de teste separado.
+A migration pressupõe ambiente Supabase com `auth.users`, `auth.uid()`, papéis padrão e permissão para habilitar `btree_gist`. Não provisiona usuários, etapas ou dados de catálogo. O importador cria as etapas e o catálogo. A validação local usou PostgreSQL embarcado com identificação e papéis simulados. Antes da publicação, verificar também o fluxo com sessões Supabase reais.
