@@ -20,7 +20,7 @@ export default async function Inicio() {
   ];
 
   return (
-    <main className="min-h-dvh bg-[#f3f6fc]">
+    <main className="min-h-dvh bg-[var(--gelo)]">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-5 py-5">
           <Marca />
@@ -28,7 +28,7 @@ export default async function Inicio() {
         </div>
       </header>
       <section className="mx-auto max-w-2xl px-5 py-12 sm:py-20">
-        <Link href="/admin" className="mb-8 inline-block rounded-xl bg-blue-700 px-5 py-3 font-semibold text-white">Painel administrativo →</Link>
+        <Link href="/admin" className="mb-8 inline-block rounded-xl bg-[var(--azul)] px-5 py-3 font-semibold text-white">Painel administrativo →</Link>
         <p className="text-sm font-semibold text-blue-700">Meu perfil</p>
         <h1 className="mt-2 mb-8 text-4xl font-bold tracking-tight wrap-anywhere">{perfil.nome}</h1>
         <dl className="divide-y divide-slate-200 rounded-2xl bg-white px-6 py-2 shadow-sm">

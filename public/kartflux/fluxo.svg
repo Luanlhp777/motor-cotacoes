@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" fill="none" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="entrada">
+      <stop stop-color="white" stop-opacity="0"/><stop offset=".42" stop-color="white"/>
+    </linearGradient>
+    <mask id="transicao" maskUnits="userSpaceOnUse" x="0" y="0" width="960" height="580">
+      <rect width="960" height="580" fill="url(#entrada)"/>
+    </mask>
+    <linearGradient id="luz" x2="1" y2="0">
+      <stop stop-color="#2563EB" stop-opacity="0"/><stop offset=".35" stop-color="#2563EB"/>
+      <stop offset=".68" stop-color="#BCE7FF"/><stop offset=".84" stop-color="#438BFF"/><stop offset="1" stop-color="#2563EB"/>
+    </linearGradient>
+    <filter id="neon" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="22"/></filter>
+    <path id="arco" d="M-80 568 C268 315 550 510 731 271 S870 64 1060 37"/>
+    <g id="faixa">
+      <use href="#arco"/><use href="#arco" transform="translate(12 3)"/><use href="#arco" transform="translate(24 6)"/>
+      <use href="#arco" transform="translate(36 9)"/><use href="#arco" transform="translate(48 12)"/>
+    </g>
+  </defs>
+  <g mask="url(#transicao)">
+  <g stroke="#1456fa" filter="url(#neon)">
+    <use href="#arco" stroke-width="90" opacity=".65"/>
+    <use href="#arco" stroke-width="110" transform="translate(145 34)" opacity=".45"/>
+  </g>
+  <g stroke="url(#luz)">
+    <use href="#faixa" transform="translate(-218 -54)" opacity=".18"/>
+    <use href="#faixa" transform="translate(-118 -28)" opacity=".32"/>
+    <use href="#arco" transform="translate(-28 -7)" stroke-width="2"/>
+    <use href="#faixa" stroke-width="2.5"/>
+    <use href="#arco" transform="translate(16 4)" stroke-width="6"/>
+    <use href="#arco" transform="translate(34 9)" stroke-width="3"/>
+    <use href="#faixa" transform="translate(60 15)" opacity=".7"/>
+    <use href="#arco" transform="translate(134 33)" stroke-width="4"/>
+    <use href="#faixa" transform="translate(148 37)" opacity=".75"/>
+    <use href="#faixa" transform="translate(224 56)" opacity=".43"/>
+    <use href="#arco" transform="translate(300 75)" stroke-width="2"/>
+    <use href="#faixa" transform="translate(360 90)" opacity=".25"/>
+    <use href="#faixa" transform="translate(475 119)" opacity=".15"/>
+  </g>
+  </g>
+</svg>

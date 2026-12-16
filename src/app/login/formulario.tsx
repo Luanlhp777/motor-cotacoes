@@ -40,7 +40,7 @@ export function Formulario() {
         </div>
       </div>
       {erro && !pendente && <p role="alert" className="text-sm font-medium text-red-700">{erro}</p>}
-      <button disabled={pendente} className="mt-1 flex h-14 items-center justify-center gap-3 rounded-xl bg-[#165bea] font-semibold text-white shadow-lg shadow-blue-600/15 hover:bg-blue-700">
+      <button disabled={pendente} className="mt-1 flex h-14 items-center justify-center gap-3 rounded-xl bg-[var(--azul)] font-semibold text-white shadow-lg shadow-blue-600/15 hover:bg-blue-700">
         {pendente ? "Entrando…" : "Entrar"}
         <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" fill="none">
           <path d="M3 12h17m-7-7 7 7-7 7"/>

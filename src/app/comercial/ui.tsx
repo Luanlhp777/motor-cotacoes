@@ -40,7 +40,7 @@ export function Painel({ perfil, atual, children }: {
       <Link href="/"><Marca /></Link>
       <nav aria-label="Principal">
         {links.map(([icone, href, texto]) => <Link key={href} href={href} aria-current={icone === atual ? "page" : undefined}>
-          <Icone nome={icone}/>{texto}
+          <Icone nome={icone}/>{icone === "nova" ? <span>Nova<span className="max-[650px]:sr-only"> negociação</span></span> : texto}
         </Link>)}
       </nav>
       <details className="conta">

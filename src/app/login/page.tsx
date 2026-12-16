@@ -12,12 +12,16 @@ export default async function Login() {
   if (!(acesso instanceof ErroAcesso)) redirect("/");
 
   return (
-    <main className="grid min-h-dvh bg-white lg:grid-cols-[48%_52%]">
-      <section className="mx-auto flex w-full max-w-[540px] flex-col justify-between gap-12 px-7 py-9 sm:px-14 sm:py-14">
-        <Marca />
+    <main className="acesso">
+      <section className="paisagem">
+        <Marca escura/>
+        <p>Tecnologia que<br/><strong>acelera negócios.</strong></p>
+      </section>
+      <section className="entrada">
         {acesso.status === 401 ? (
           <div>
-            <h1 className="text-[38px] leading-tight font-bold tracking-[-.055em] sm:text-[44px]">Acesse sua conta</h1>
+            <p className="rotulo">Portal comercial</p>
+            <h1>Acesse sua conta</h1>
             <p className="mt-3 leading-6 text-slate-600">Entre com seu e-mail e senha para continuar.</p>
             <Formulario />
           </div>
@@ -27,9 +31,8 @@ export default async function Login() {
             <BotaoSair />
           </div>
         )}
-        <p className="text-sm leading-6 text-slate-500">Precisa de acesso? Fale com o administrador da sua equipe.</p>
+        <p className="suporte">Precisa de acesso? Fale com o administrador da sua equipe.</p>
       </section>
-      <div className="paisagem hidden lg:block" aria-hidden="true" />
     </main>
   );
 }

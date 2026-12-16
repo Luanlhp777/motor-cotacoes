@@ -13,7 +13,7 @@ export function Compartilhar({ url, numero }: { url: string; numero: number }) {
       atualizar("falha");
     }
   }
-  const mensagem = "Confira a proposta nº " + numero + " do Motor de Cotações: " + url;
+  const mensagem = "Confira a proposta nº " + numero + " da KartFlux: " + url;
   return <section className="caixa secao">
     <h2>Proposta comercial</h2>
     <div className="flex flex-wrap items-center gap-4">

@@ -7,6 +7,16 @@ import { Cadastro, Composicao, opcoes } from "./campos";
 import { dia, filtros, Precos } from "./precos";
 import "./estilos.css";
 
+const icones: Record<Modulo,string> = {
+  regionais:"M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13ZM15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+  bases:"M3 21h18M5 21V4h10v17m0-12h5v12M8 8h3m-3 4h3m-3 4h3",
+  servicos:"M4 4h16v16H4ZM8 12l3 3 5-6",
+  adicionais:"M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M8 12h8m-4-4v8",
+  planos:"M2 7l10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5",
+  tabelas:"M3 4h18v16H3ZM3 10h18M3 15h18M10 10v10",
+  usuarios:"M14 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M3 21a7 7 0 0 1 14 0M17 5a4 4 0 0 1 0 7m1 3q4 1 4 6",
+};
+
 const novos:Partial<Record<Modulo,string>> = {
   adicionais:"Novo adicional", servicos:"Novo serviço", tabelas:"Nova tabela", usuarios:"Novo usuário",
 };
@@ -43,13 +53,16 @@ export default async function Painel({searchParams}:PageProps<"/admin">) {
   const url = (id:string)=>"/admin?"+new URLSearchParams({modulo,id,q,...(precos && {regional,categoria,data})});
   return <main className="admin">
     <header><div className="topo">
-      <Marca/><div className="topo"><strong>{d.admin.nome}</strong><BotaoSair/></div>
+      <Link href="/" aria-label="KartFlux · Meu perfil"><Marca escura/></Link><div className="topo"><strong>{d.admin.nome}</strong><BotaoSair/></div>
     </div></header>
     <div className="painel">
       <nav aria-label="Configuração">
         <strong>Administração</strong>
         {Object.entries(modulos).map(([k,n])=><Link key={k} href={"/admin?modulo="+k}
-          aria-current={k===modulo?"page":undefined}>{n}</Link>)}
+          aria-current={k===modulo?"page":undefined}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round">
+              <path d={icones[k as Modulo]}/>
+            </svg>{n}</Link>)}
       </nav>
       <article>
         <div className="topo"><h1>{modulos[modulo]}</h1>

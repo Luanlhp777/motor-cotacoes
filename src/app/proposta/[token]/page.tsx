@@ -7,8 +7,8 @@ import { Marca } from "../../marca";
 import "./documento.css";
 
 export const metadata: Metadata = {
-  title: "Proposta de proteção veicular | Motor de Cotações",
-  description: "Documento comercial de proteção veicular.",
+  title: "Proposta de proteção veicular | KartFlux",
+  description: "Proposta demonstrativa de proteção veicular.",
   robots: { index: false, follow: false, noarchive: true, nosnippet: true },
   referrer: "no-referrer",
 };
@@ -97,6 +97,7 @@ export default async function PropostaPublica({ params }: PageProps<"/proposta/[
           Conversar pelo WhatsApp
         </a>
       </footer>
+      <p className="demonstracao">KartFlux · Plataforma demonstrativa de cotações veiculares</p>
     </div>
   </main>;
 }

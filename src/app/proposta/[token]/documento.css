@@ -1,11 +1,7 @@
 .proposta-publica {
-  --tinta: #102849;
-  --azul: #1259d6;
-  --muted: #536780;
-  --borda: #dce5f1;
   --margem: clamp(16px, 4vw, 44px);
-  background: #eff4fb;
-  color: var(--tinta);
+  background: var(--gelo);
+  color: var(--meia-noite);
   font-size: 15px;
   min-height: 100dvh;
   overflow-wrap: anywhere;
@@ -13,22 +9,21 @@
   .documento { max-width: 1024px; margin: auto; background: white; }
   .marca-proposta, footer { padding: 22px var(--margem); display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; }
   .marca-proposta > :last-child { display: grid; font-size: 14px; }
-  .marca-proposta span { font-size: 13px; color: var(--muted); }
+  .marca-proposta span { font-size: 13px; color: var(--suave); }
   .capa {
     color: white;
-    background: linear-gradient(96deg,#0b2963 12%,#1046ab 48%,transparent 90%),
-      #1046ab url("/estrada.svg") right 81% / 57% auto no-repeat;
+    background: var(--fluxo) right center / 64% 155% no-repeat, var(--painel);
     padding: 24px var(--margem);
   }
   .capa div { max-width: 73%; }
   h1, h2, h3 { line-height: 1.16; font-weight: 700; letter-spacing: -.035em; }
   h1 { font-size: clamp(25px, 4vw, 38px); }
   .capa p { margin: 8px 0 18px; color: #e9f3ff; }
-  .capa span { font-size: 13px; color: #093569; background: #9af1e5; padding: 5px 11px; display: inline-block; border-radius: 6px; font-weight: 700; }
+  .capa span { font-size: 13px; color: var(--gelo); background: var(--azul); padding: 5px 11px; display: inline-block; border-radius: 6px; font-weight: 700; }
   dl { display: grid; gap: 16px; padding: 22px var(--margem); }
-  .bem { grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--borda); }
+  .bem { grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--linha); }
   .bem div:first-child, .bem div:last-child { grid-column: 1 / -1; }
-  dt, footer span { font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: .075em; text-transform: uppercase; }
+  dt, footer span { font-size: 11px; font-weight: 700; color: var(--suave); letter-spacing: .075em; text-transform: uppercase; }
   dd { margin-top: 4px; font-weight: 650; font-size: 16px; }
   .oferta { padding: 24px var(--margem); }
   h2 { margin-bottom: 18px; font-size: 22px; }
@@ -39,23 +34,35 @@
   article header { min-height: 28px; }
   h3 { font-size: 21px; }
   article header span { color: white; font-weight: 650; padding: 5px 10px; background: var(--azul); border-radius: 32px; font-size: 12px; }
-  .mensal { margin: 14px 0 8px; color: var(--muted); }
-  .mensal strong { color: var(--tinta); letter-spacing: -.045em; font-size: clamp(27px,3.5vw,35px); line-height: 1.2; }
-  [data-escolhido=true] .mensal strong { color: #104bb1; }
+  .mensal { margin: 14px 0 8px; color: var(--suave); }
+  .mensal strong { color: var(--meia-noite); letter-spacing: -.045em; font-size: clamp(27px,3.5vw,35px); line-height: 1.2; }
+  [data-escolhido=true] .mensal strong { color: var(--forte); }
   .adesao, .extras p { font-size: 14px; }
-  .desconto { margin-top: 8px; color: #05704e; font-weight: 600; font-size: 13px; }
-  h4 { margin: 18px 0 10px; border-top: 1px solid var(--borda); padding-top: 16px; font-weight: 700; }
+  .desconto { margin-top: 8px; color: var(--sucesso); font-weight: 600; font-size: 13px; }
+  h4 { margin: 18px 0 10px; border-top: 1px solid var(--linha); padding-top: 16px; font-weight: 700; }
   li { display: flex; gap: 9px; padding: 4px 0; font-size: 14px; color: #334d69; }
-  li svg { flex: none; margin-top: 3px; color: #00775f; }
+  li svg { flex: none; margin-top: 3px; color: var(--sucesso); }
   summary { padding-block: 10px; color: var(--azul); font-size: 14px; font-weight: 650; cursor: pointer; }
   .condicao { background: #f3f7fc; }
-  .condicao dd span { font-size: 14px; font-weight: 400; color: var(--muted); margin-left: 8px; display: inline-block; }
+  .condicao dd span { font-size: 14px; font-weight: 400; color: var(--suave); margin-left: 8px; display: inline-block; }
   footer { padding-block: 28px; color: #425977; }
-  footer strong { display: block; font-size: 19px; color: var(--tinta); }
-  footer a { display: inline-flex; width: 100%; align-items: center; justify-content: center; gap: 9px; background: #007657; color: white; padding: 14px 10px; border-radius: 12px; font-weight: 600; }
+  footer strong { display: block; font-size: 19px; color: var(--meia-noite); }
+  footer a { display: inline-flex; width: 100%; align-items: center; justify-content: center; gap: 9px; background: var(--sucesso); color: white; padding: 14px 10px; border-radius: 12px; font-weight: 600; }
   footer a:hover { background: #005f45; }
   :is(a,summary):focus-visible { outline: 3px solid #3182ef; outline-offset: 3px; }
 
+  .demonstracao { text-align: center; background: var(--meia-noite); color: #c3d1ec; font-size: 13px; padding: 13px 22px; }
+  @media (max-width: 579px) {
+    .marca-proposta { padding-block: 18px; }
+    .marca-proposta .kf-marca { width: 136px; }
+    .marca-proposta > :last-child { display: flex; flex-wrap: wrap; gap: 3px 12px; }
+    .capa { background-size: 65% 95%, cover; background-position: right bottom; }
+    .capa div { max-width: 85%; }
+    .capa p { max-width: 80%; }
+    .bem { gap: 14px; }
+    .oferta { padding-top: 20px; }
+    li { font-size: 15px; }
+  }
   @media (min-width: 580px) {
     padding: 30px 3%;
     .documento { border-radius: 20px; overflow: hidden; box-shadow: 0 10px 40px #13365f12,0 2px 6px #13365f09; }
@@ -68,7 +75,7 @@
   @media (min-width: 790px) {
     .bem { grid-template-columns: 2fr 1fr 1.15fr 1.1fr; }
     .bem div:first-child, .bem div:last-child { grid-column: auto; }
-    .bem div + div { padding-left: 18px; border-left: 1px solid var(--borda); }
+    .bem div + div { padding-left: 18px; border-left: 1px solid var(--linha); }
     .oferta { padding-block: 30px; }
   }
 }

@@ -1,23 +1,20 @@
 .comercial {
-  --azul: #145be3;
-  --linha: #e0e7f1;
-  --suave: #586d89;
-  background: #f4f7fc;
+  background: var(--gelo);
   min-height: 100dvh;
   font-size: 15px;
   overflow-wrap: anywhere;
 
-  .limite { width: min(1220px, 93%); margin: auto; }
+  .limite { width: min(1200px, 92%); margin: auto; }
   .miolo { padding: 32px 0 64px; }
   .topo { background: white; border-bottom: 1px solid var(--linha); }
   .barra, nav, nav a, summary[aria-label], .linha, .titulo, h2, .cabecalho, .acoes, .ajuda, .filtros, .movimento {
     display: flex; align-items: center; gap: 12px;
   }
   .barra, .titulo, .cabecalho { justify-content: space-between; }
-  .barra { min-height: 78px; }
+  .barra { min-height: 74px; }
   nav { gap: 5px; }
   nav a { gap: 7px; color: #50627e; font-size: 14px; font-weight: 600; padding: 12px 15px; border-radius: 10px; }
-  nav a:is(:hover,[aria-current]) { background: #edf4ff; color: var(--azul); }
+  nav a:is(:hover,[aria-current]) { background: var(--claro); color: var(--azul); }
   summary, .link, .titulo a { color: var(--azul); font-weight: 600; cursor: pointer; }
   .link:hover, .titulo a:hover { text-decoration: underline; }
   .conta { position: relative; }
@@ -26,25 +23,35 @@
   .conta .caixa { position: absolute; z-index: 2; right: 0; top: 48px; padding: 20px; width: min(310px,90vw); box-shadow: 0 12px 40px #173f7326; }
   .conta small { display: block; margin: 6px 0 16px; }
   .avatar, .simbolo { display: grid; place-items: center; width: 38px; height: 38px; flex: none; background: #e7efff; color: #1754ca; border-radius: 50%; font-weight: 700; }
-  .conta .avatar { background: #122d58; color: white; }
+  .conta .avatar { background: var(--meia-noite); color: white; }
   .botao { display: inline-flex; justify-content: center; align-items: center; gap: 7px; background: var(--azul); border-radius: 10px; color: white; font-weight: 600; font-size: 14px; padding: 12px 18px; }
-  .botao:hover { filter: brightness(.94); }
+  .botao:hover { background: var(--forte); }
+  .topo nav a[aria-current] { color: var(--forte); box-shadow: inset 0 -2px var(--azul); }
+  .topo nav a { border-radius: 8px; }
+  .conta .caixa { background: var(--papel); }
+  .grupo:has([data-etapa=venda]) div span { background: var(--sucesso); }
+  .grupo:has([data-etapa=perdida]) div span { background: var(--erro); }
+  .grupo:has([data-etapa=em_negociacao]) div span { background: #de930e; }
+  .grupo:has([data-etapa=cotacao]) div span { background: #845cd9; }
+  .registro { padding-block: 21px; }
+  .registro summary { padding-block: 5px; }
+  .funil .caixa { box-shadow: var(--sombra); border-radius: 12px; }
   h1, h2 { font-weight: 700; line-height: 1.2; letter-spacing: -.035em; }
   h1 { font-size: clamp(26px,3vw,34px); }
   h2 { font-size: 19px; gap: 9px; }
   .boas-vindas {
-    border-radius: 20px; padding: 36px 40px; color: white;
-    background: linear-gradient(100deg,#113fa9 0%,#175bea 42%,transparent 71%), #175bea url("/estrada.svg") right 80% / 62% auto no-repeat;
+    border-radius: 20px; padding: 30px 36px; color: white;
+    background: var(--fluxo) right 55% / 73% 168% no-repeat, var(--painel);
   }
   .boas-vindas p { color: #e2edff; font-weight: 500; }
   .boas-vindas p::first-letter { text-transform: uppercase; }
-  .boas-vindas h1 { margin: 6px 0 24px; max-width: 60%; }
-  .boas-vindas .botao { color: #124aba; background: white; }
-  .caixa { min-width: 0; background: white; border-radius: 16px; border: 1px solid var(--linha); box-shadow: 0 3px 8px #13377204; }
+  .boas-vindas h1 { margin: 5px 0 20px; max-width: 60%; }
+  .boas-vindas .botao { background: var(--azul); box-shadow: 0 3px 15px #2563eb40; }
+  .caixa { min-width: 0; background: white; border-radius: var(--raio); border: 1px solid var(--linha); box-shadow: var(--sombra); }
   .indicadores, .visao, .campos, .funil { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 18px; }
   .indicadores { margin: 22px 0; }
   .indicadores .caixa { display: grid; grid-template-columns: auto 1fr; align-items: center; padding: 22px; column-gap: 16px; font-size: 14px; font-weight: 500; color: var(--suave); }
-  .indicadores b { font-size: 28px; line-height: 1.3; color: #102242; }
+  .indicadores b { font-size: 28px; line-height: 1.3; color: var(--meia-noite); }
   .simbolo { grid-row: span 2; width: 46px; height: 46px; border-radius: 14px; }
   .indicadores :nth-child(2) .simbolo { background: #eeeaff; color: #7351cb; }
   .indicadores :nth-child(3) .simbolo { background: #dff8ee; color: #08785a; }
@@ -59,17 +66,17 @@
   small, time, .linha > svg, .registro p, .secao p, .subtitulo, .vazio { color: var(--suave); }
   .vazio { text-align: center; padding: 54px 20px; }
   .vazio svg { margin: 0 auto 12px; width: 32px; height: 32px; }
-  .selo { display: inline-flex; align-items: center; gap: 6px; font: 600 12px/1.5 "Segoe UI",sans-serif; letter-spacing: 0; color: #1455c4; background: #edf4ff; border-radius: 20px; padding: 4px 10px; white-space: nowrap; }
+  .selo { display: inline-flex; align-items: center; gap: 6px; font: 600 12px/1.5 var(--fonte); letter-spacing: 0; color: #1455c4; background: var(--claro); border-radius: 20px; padding: 4px 10px; white-space: nowrap; }
   .selo::before { content: ""; background: currentColor; width: 6px; height: 6px; border-radius: 50%; }
   [data-etapa=cotacao] { background: #f3efff; color: #6642bc; }
-  [data-etapa=em_negociacao] { background: #fff3da; color: #915208; }
-  [data-etapa=venda] { background: #def9ee; color: #017052; }
+  [data-etapa=em_negociacao] { background: #fff3da; color: var(--alerta); }
+  [data-etapa=venda] { background: #def9ee; color: var(--sucesso); }
   [data-etapa=perdida] { background: #ffedf0; color: #b22f49; }
   .grupo { display: grid; grid-template-columns: 134px 1fr 36px; align-items: center; padding: 10px 24px; text-align: right; }
   .grupo:last-child { margin-bottom: 16px; }
   .grupo .selo { justify-self: start; }
   .grupo div, .grupo div span { display: block; height: 7px; background: #edf2fa; border-radius: 8px; }
-  .grupo div span { background: #3475f6; }
+  .grupo div span { background: var(--azul); }
   .cabecalho, .abas { margin-bottom: 22px; flex-wrap: wrap; }
   .abas a[aria-current] { background: #dfeaff; }
   .registro p { margin: 4px 0 10px; }
@@ -87,17 +94,17 @@
   input, select { border: 1px solid #cbd6e5; border-radius: 9px; display: block; padding: 0 12px; background: white; font-weight: 400; width: 100%; min-width: 0; height: 46px; }
   select:disabled { background: #f0f3fa; }
   label :is(input,select) { margin-top: 6px; }
-  :is(input,select):focus { outline: 3px solid #165bea1a; border-color: var(--azul); }
+  :is(input,select):focus { outline: 3px solid #438bff26; border-color: var(--azul); }
   .filtros select { max-width: 210px; }
   .filtros small { white-space: nowrap; }
   .acoes, .ajuda { flex-wrap: wrap; }
   .acoes { justify-content: flex-end; }
-  [role=alert] { color: #b32541; }
+  [role=alert] { color: var(--erro); }
   .bloco-fipe { padding: 16px; background: #f1f6ff; border-radius: 12px; }
   .bloco-fipe p { margin-top: 12px; font-size: 14px; }
   .movimento fieldset { flex: 1; }
   .funil { grid-template-columns: repeat(5,minmax(0,1fr)); gap: 12px; }
-  .funil section { border-radius: 16px; background: #e9eff8; padding: 12px; }
+  .funil section { border-radius: 16px; background: #edf1f8; padding: 12px; }
   .funil h2 { justify-content: space-between; padding: 4px 0 16px; font-size: 15px; }
   .funil article { margin-bottom: 10px; padding: 15px; }
   .funil a { display: block; margin-bottom: 14px; }
@@ -122,12 +129,12 @@
   }
   @media (max-width: 650px) {
     .miolo { padding-top: 18px; }
-    .barra > a div { font-size: 18px; gap: 6px; }
-    .barra nav { gap: 1px; align-items: start; }
-    .barra nav a { flex-direction: column; gap: 4px; text-align: center; max-width: 25%; font-size: clamp(10px,3vw,13px); padding: 8px 2px; }
+    .kf-marca { width: 139px; }
+    .barra nav { gap: 1px; justify-content: space-between; }
+    .barra nav a { flex-direction: column; gap: 4px; text-align: center; min-width: 40px; font-size: clamp(11px,3.1vw,13px); padding: 8px 2px; }
     .abas a { font-size: 13px; padding: 8px; }
-    .boas-vindas { background-size: cover, 60% auto; background-position: center, right 78%; padding: 20px 15px; }
-    .boas-vindas p { font-size: 12px; }
+    .boas-vindas { background-size: 70% 108%, cover; background-position: right center; padding: 20px 16px; }
+    .boas-vindas p { font-size: 12px; max-width: 73%; }
     .botao { font-size: 13px; padding: 12px; }
     .indicadores { margin: 14px 0; }
     .indicadores .caixa { padding: 12px; grid-template-columns: 1fr; font-size: 12px; }
