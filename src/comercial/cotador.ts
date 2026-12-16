@@ -50,9 +50,13 @@ export async function cotar({ vendedor, db }: Contexto, n: Negociacao, form: For
     const dataCotacao = campo(form, "data");
     if (!dataValida(dataCotacao)) return { erro: "Informe uma data de cotação válida." };
     if (dataCotacao > hojeBrasilia()) return { erro: "A data da cotação não pode ser futura." };
-    const { data, error } = await db.rpc("catalogo_cotacao");
-    if (error || !data) return { erro: "Não foi possível consultar o catálogo. Tente novamente." };
-    const catalogo: Catalogo = data;
+    const { data, error } = await db.rpc("catalogo_cotacao_versionado");
+    const revisao = data?.versao_catalogo;
+    if (error || !data?.catalogo || typeof revisao !== "string" ||
+        !/^[1-9]\d{0,18}$/.test(revisao) || BigInt(revisao) > BigInt("9223372036854775807")) {
+      return { erro: "Não foi possível consultar o catálogo. Tente novamente." };
+    }
+    const catalogo: Catalogo = data.catalogo;
     const entrada: EntradaCotacao = {
       ...n.veiculo, base: vendedor.base_id, data: dataCotacao, ...ajustes(form, catalogo),
     };
@@ -74,7 +78,9 @@ export async function cotar({ vendedor, db }: Contexto, n: Negociacao, form: For
     if (campo(form, "versao") !== versao) {
       return { previa, aviso: "Os dados mudaram. Confira a nova prévia antes de confirmar a emissão." };
     }
-    return await gravarCotacao(n.id, vendedor.id, { ...resultado, pedido, nome_categoria, _origem: origem });
+    return await gravarCotacao(n.id, vendedor.id, {
+      ...resultado, pedido, nome_categoria, _origem: origem, _versao_catalogo: revisao,
+    });
   } catch (e) {
     if (e instanceof Invalido) return { erro: e.message };
     return { erro: emitir ? "Emissão não confirmada. Consulte o histórico." : "Não foi possível calcular a cotação." };

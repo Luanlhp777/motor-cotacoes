@@ -74,6 +74,7 @@ $$;
 create trigger falhar_link before insert on public.propostas
   for each row execute function pg_temp.falhar_link();
 
+select set_config('teste.versao',versao::text,true) from cotacao_privado.versao_catalogo;
 set local role service_role;
 do $$
 declare
@@ -90,6 +91,7 @@ declare
   }';
   emissao record;
 begin
+  resultado := resultado || jsonb_build_object('_versao_catalogo',current_setting('teste.versao'));
   perform set_config('teste.resultado',resultado::text,true);
   begin
     perform public.emitir_cotacao(negocio,vendedor,resultado);

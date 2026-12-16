@@ -10,6 +10,7 @@
     "test": "vitest run tests/unitarios",
     "test:conferencia": "vitest run tests/conferencia",
     "test:all": "vitest run",
+    "test:concorrencia": "node --import tsx tests/concorrencia/catalogo.mjs",
     "test:proposta": "node tests/navegador/proposta.mjs",
     "test:admin": "node tests/navegador/admin.mjs",
     "test:importacao": "vitest run tests/importacao",

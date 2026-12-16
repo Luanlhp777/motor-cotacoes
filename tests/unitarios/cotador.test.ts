@@ -62,7 +62,7 @@ beforeEach(() => {
   });
   db.select.mockReturnValue(db);
   db.eq.mockReturnValue(db);
-  db.rpc.mockResolvedValue({data:catalogo});
+  db.rpc.mockResolvedValue({data:{catalogo,versao_catalogo:"1"}});
   db.createClient.mockReturnValue({rpc:db.emitir});
   db.emitir.mockReturnValue({single:db.single});
   db.single.mockResolvedValue({data:{cotacao_id:id,token_proposta:"interno"}});
@@ -117,7 +117,7 @@ test("emissão recalcula e ignora preço, retrato, veículo, identidade e base d
   }
   await expect(processar(id,f)).rejects.toThrow("redirect /cotacoes/" + id);
   expect(db.rpc).toHaveBeenCalledTimes(2);
-  expect(db.rpc).toHaveBeenCalledWith("catalogo_cotacao");
+  expect(db.rpc).toHaveBeenCalledWith("catalogo_cotacao_versionado");
   expect(db.eq).toHaveBeenCalledWith("vendedor_id",vendedor.id);
   expect(db.createClient).toHaveBeenCalledWith("http://localhost:54321",expect.any(String),{
     auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},
@@ -220,11 +220,31 @@ test("segredo ausente permite prévia e impede emissão", async () => {
   expect(db.createClient).not.toHaveBeenCalled();
 });
 
-test.each(["23505","P3001","outro"])("não retorna dados internos na falha %s", async code => {
+test.each([undefined,null,1,0,"0","-1","01","1.0","9223372036854775808"])("falha fechada com versão inválida %s",async versao_catalogo=>{
+  const f = formulario();
+  await preparar(f);
+  db.rpc.mockResolvedValue({data:{catalogo,versao_catalogo}});
+  expect((await processar(id,f)).erro).toContain("catálogo");
+  expect(db.emitir).not.toHaveBeenCalled();
+});
+
+test("a versão técnica vem da releitura, sem alterar o SHA comercial nem sair na prévia",async()=>{
+  const f = formulario();
+  const previa = await preparar(f);
+  expect(JSON.stringify(previa)).not.toContain("versao_catalogo");
+  f.set("_versao_catalogo","7");
+  db.rpc.mockResolvedValue({data:{catalogo,versao_catalogo:"9007199254740993"}});
+  await expect(processar(id,f)).rejects.toThrow("redirect /cotacoes/");
+  expect(db.emitir.mock.calls[0][1].p_resultado._versao_catalogo).toBe("9007199254740993");
+});
+
+test.each(["23505","P3001","P3003","40001","40P01","55P03","outro"])("não retorna dados internos na falha %s", async code => {
   const f = formulario();
   await preparar(f);
   db.single.mockResolvedValue({error:{code,message:"interno"}});
   const r = await processar(id,f);
   expect(r.erro).toBeTruthy();
+  expect(db.emitir).toHaveBeenCalledOnce();
+  if (["P3003","40001","40P01","55P03"].includes(code)) expect(r.erro).toContain("Recalcule");
   expect(JSON.stringify(r)).not.toContain("interno");
 });

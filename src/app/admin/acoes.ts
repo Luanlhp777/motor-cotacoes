@@ -12,6 +12,8 @@ type Resposta = { erro: string } | { id: string };
 
 function falha(codigo?: string): Resposta {
   switch (codigo) {
+    case "40001": case "40P01": case "55P03": case "P3003":
+      return {erro:"Não foi possível atualizar o catálogo. Atualize os dados antes de tentar novamente."};
     case "P3002": return {erro:"O tipo do plano deve corresponder ao da categoria em todas as mensalidades vinculadas."};
     case "42501": return {erro:"Acesso negado. Preserve o próprio acesso e o último administrador ativo."};
     case "23P01": return {erro:"Já existe uma faixa que inclui parte desses valores para a categoria."};

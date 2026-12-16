@@ -49,6 +49,8 @@ const migracao006 = readFileSync("supabase/migrations/006_datas_e_planos.sql","u
 beforeAll(async()=>{
   await prepararAte005(db);
   await db.exec(migracao006);
+  await db.exec(readFileSync("supabase/migrations/007_versionamento_catalogo.sql","utf8"));
+  await db.exec(readFileSync("supabase/migrations/008_exigir_versao_catalogo.sql","utf8"));
 },60000);
 beforeEach(async()=>{
   await db.exec("begin; set role authenticated");
@@ -56,6 +58,53 @@ beforeEach(async()=>{
   return async()=>{await db.exec("rollback");};
 });
 afterAll(async()=>{await db.close();});
+
+const revisao = async()=>BigInt((await db.query<{v:string}>(
+  "select cotacao_privado.ler_versao_catalogo() v")).rows[0].v);
+
+test("RPC administrativa, cascata e rollback alteram a versão junto com os dados",async()=>{
+  const inicio = await revisao();
+  await salvar("composicao",composicao);
+  const publicada = await revisao();
+  expect(publicada).toBeGreaterThan(inicio);
+  await db.exec("savepoint antes; delete from planos_regionais where plano_id='p'");
+  expect(await revisao()).toBeGreaterThan(publicada);
+  expect(await ler("select * from planos_servicos")).toEqual([]);
+  await db.exec("rollback to antes");
+  expect(await revisao()).toBe(publicada);
+  expect(await ler("select * from planos_servicos")).toHaveLength(1);
+  await db.exec("savepoint falha");
+  await expect(salvar("composicao",{...composicao,adicionais:[{adicional_id:"ausente",ordem:1,preco_centavos:0}]}))
+    .rejects.toMatchObject({code:"23503"});
+  await db.exec("rollback to falha");
+  expect(await revisao()).toBe(publicada);
+});
+
+test("atualização em lote incrementa uma vez e UPDATE sem linhas sob RLS não invalida",async()=>{
+  const inicio = await revisao();
+  await db.exec("update regionais set nome=nome");
+  expect(await revisao()).toBe(inicio+BigInt(1));
+  await entrar(vendedor);
+  expect((await db.query("update regionais set nome='Outro'")).affectedRows).toBe(0);
+  expect(await revisao()).toBe(inicio+BigInt(1));
+});
+
+test.each(["anon","authenticated","service_role"])("controle privado sem acesso direto para %s",async papel=>{
+  await db.exec("set role "+papel);
+  for (const sql of ["select * from cotacao_privado.versao_catalogo",
+    "update cotacao_privado.versao_catalogo set obrigatoria=false","delete from cotacao_privado.versao_catalogo",
+    "select cotacao_privado.avancar_catalogo()"]) {
+    await db.exec("savepoint acesso");
+    await expect(db.query(sql)).rejects.toMatchObject({code:"42501"});
+    await db.exec("rollback to acesso");
+  }
+});
+
+test("controle ausente impede leitura versionada e alteração do catálogo",async()=>{
+  await db.exec("reset role; delete from cotacao_privado.versao_catalogo; set role authenticated");
+  expect(await ler("select catalogo_cotacao_versionado() c")).toEqual([{c:null}]);
+  await expect(db.query("update regionais set nome='Outro'")).rejects.toMatchObject({code:"P3003"});
+});
 
 test.each(["anon","service_role","authenticated"])("bloqueia %s sem administrador",async role=>{
   await entrar(vendedor);
@@ -217,6 +266,7 @@ test.each(["ok","fora_da_tabela"])("gatilho e CHECK temporais independentes para
 
 test("histórico e proposta sobrevivem a alterações de perfil e mensalidade",async()=>{
   const faixaId = await salvar("faixas",faixa);
+  const versao = String(await revisao());
   await entrar(vendedor);
   const veiculo = {tipo:"carro",placa:"ABC1D23",marca:"Exemplo",modelo:"Teste",ano_modelo:2020,uf:"SP",valor_fipe_centavos:5000};
   const cliente = {nome:"Teste",celular:"11912345678",email:"exemplo@example.test"};
@@ -225,7 +275,8 @@ test("histórico e proposta sobrevivem a alterações de perfil e mensalidade",a
   const resultado = {status:"ok",data:"2026-03-01",valida_ate:"2026-03-08",base:"b",regional:"r",nome_regional:"Região",
     tabela:"t",nome_tabela:"Tabela",categoria:"c",veiculo,faixa:[0,10000],participacao:{tipo:"percentual",bps:750},
     cobra_rastreador:true,adesao_original_centavos:990,adesao_final_centavos:990,planos:[{plano:"p",mensalidade_final_centavos:1234}]};
-  const emitir = (dados:object)=>db.query("select * from emitir_cotacao($1,$2,$3)",[n.id,vendedor,JSON.stringify(dados)]);
+  const emitir = (dados:object)=>db.query("select * from emitir_cotacao($1,$2,$3)",
+    [n.id,vendedor,JSON.stringify({...dados,_versao_catalogo:versao})]);
   for (const alteracao of [{categoria:"cm"},{planos:[{plano:"pm"}]},{planos:[{plano:"ausente"}]}]) {
     await db.exec("savepoint incompatibilidade");
     await expect(emitir({...resultado,...alteracao})).rejects.toMatchObject({code:"P3002"});
@@ -247,6 +298,7 @@ test("histórico e proposta sobrevivem a alterações de perfil e mensalidade",a
   await emitir(resultado);
   await db.exec("set role authenticated");
   await entrar(admin);
+  expect(String(await revisao())).toBe(versao);
   const sql = "select retrato,token from cotacoes join propostas on cotacao_id=id";
   const antes = await ler(sql);
   expect(antes).toHaveLength(1);

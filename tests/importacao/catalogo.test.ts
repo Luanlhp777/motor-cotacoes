@@ -8,7 +8,9 @@ import type { Documento } from "../../scripts/catalogo/linhas";
 import { carregarCatalogo } from "../../src/infra/catalogo/postgres";
 
 const texto = readFileSync("reference/dados.json", "utf8");
-const migration = readFileSync("supabase/migrations/001_schema_inicial.sql", "utf8");
+const migrations = ["001_schema_inicial","002_criar_negociacao","003_catalogo_emissao","004_administracao",
+  "005_integridade_comercial","006_datas_e_planos","007_versionamento_catalogo","008_exigir_versao_catalogo"]
+  .map(nome=>readFileSync("supabase/migrations/"+nome+".sql","utf8"));
 let db: PGlite;
 const limite = 60000;
 
@@ -22,7 +24,7 @@ beforeEach(async () => {
     create table auth.users(id uuid primary key);
     create function auth.uid() returns uuid language sql stable as $$select null::uuid$$;
   `);
-  await db.exec(migration);
+  for (const migration of migrations) await db.exec(migration);
 }, limite);
 
 afterEach(async () => { await db.close(); }, limite);
@@ -39,6 +41,7 @@ async function executar(origem = texto) {
 }
 
 async function conferirRollback() {
+  expect((await db.query("select versao::text from cotacao_privado.versao_catalogo")).rows).toEqual([{versao:"1"}]);
   const { rows } = await db.query<{ tabela: string }>(`
     select tablename as tabela from pg_tables where schemaname = 'public'`);
   for (const { tabela } of rows) {
@@ -49,6 +52,8 @@ async function conferirRollback() {
 
 test("confirma a carga integral, preserva o documento e rejeita duplicidade", async () => {
   const { contagens, casos } = await executar();
+  expect((await db.query("select versao > 1 as avancou from cotacao_privado.versao_catalogo")).rows)
+    .toEqual([{avancou:true}]);
   console.table(contagens);
   console.log("Conferência relacional", casos.join(", "));
   expect(casos.length).toBe(10);

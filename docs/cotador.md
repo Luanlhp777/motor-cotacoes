@@ -23,7 +23,9 @@ Implementação sobre `2b7c562`, seguindo o manual, as seções 4 a 8 do playboo
 
 Cada prévia recebe um UUID de pedido e uma versão SHA-256 sobre pedido, negociação, vendedor, dados de origem, resultado e catálogo. A versão serve para comparar estados. A autorização continua baseada na identidade verificada, RLS e validações da RPC. Ao emitir, a ação repete a leitura e o cálculo. Se a versão mudar, exibe a nova prévia para confirmação. Uma mudança de catálogo sem efeito no preço também pode pedir nova conferência. Um erro de cálculo impede a chamada de emissão.
 
-`public.emitir_cotacao` mantém a assinatura e os privilégios da 001. A RPC bloqueia a negociação, o cliente e o perfil. O gatilho da 003 lê o veículo e a base com `FOR SHARE`, confere os dados persistidos e os campos de origem da aplicação e rejeita divergências com `P3001`. O bloqueio dura até o fim da transação. A conferência de origem inclui os IDs do veículo e cliente, nomes comerciais e WhatsApp do vendedor. O gatilho retira `_origem` antes de gravar. A leitura final do catálogo e a transação de emissão são requisições separadas. Uma alteração de tabela nesse intervalo pode deixar o retrato com os valores da última leitura consistente.
+`public.emitir_cotacao` mantém a assinatura e os privilégios da 001. A RPC bloqueia a negociação, o cliente e o perfil. O gatilho da 003 lê o veículo e a base com `FOR SHARE`, confere os dados persistidos e os campos de origem da aplicação e rejeita divergências com `P3001`. O bloqueio dura até o fim da transação. A conferência de origem inclui os IDs do veículo e cliente, nomes comerciais e WhatsApp do vendedor. O gatilho retira `_origem` antes de gravar.
+
+A [007](../supabase/migrations/007_versionamento_catalogo.sql) acrescenta a leitura `catalogo_cotacao_versionado()`. O servidor lê o catálogo e seu contador no mesmo snapshot. Na confirmação, envia o contador da última leitura à única RPC de emissão, separado do SHA-256 comercial. A verificação final protege a transação até o commit. A [008](../supabase/migrations/008_exigir_versao_catalogo.sql) encerra o período de compatibilidade. Consultar o [procedimento de implantação e reversão](kf-012.md).
 
 | Resultado | Efeito |
 | --- | --- |
@@ -64,6 +66,6 @@ Para verificar a imutabilidade, o responsável alterou temporariamente a FIPE do
 
 ### Validações pendentes
 
-- Testar a concorrência com conexões independentes.
+- Repetir o ensaio local de concorrência após mudanças no catálogo ou na emissão.
 - Verificar o isolamento entre vendedores no ambiente real.
 - Validar o fluxo no domínio publicado com HTTPS.

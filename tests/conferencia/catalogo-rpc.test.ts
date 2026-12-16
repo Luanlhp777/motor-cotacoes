@@ -24,8 +24,11 @@ async function usuario(id: string) {
 }
 
 async function rpc() {
-  const r = await db.query<{ valor: Catalogo }>("select public.catalogo_cotacao() valor");
-  return r.rows[0].valor;
+  const r = await db.query<{ valor: {catalogo:Catalogo;versao_catalogo:string}|null }>(
+    "select public.catalogo_cotacao_versionado() valor");
+  const valor = r.rows[0].valor;
+  if (valor) expect(valor.versao_catalogo).toMatch(/^[1-9]\d*$/);
+  return valor?.catalogo ?? null;
 }
 
 beforeAll(async () => {
@@ -39,7 +42,8 @@ beforeAll(async () => {
     create function auth.uid() returns uuid language sql stable as $$select current_setting('test.uid',true)::uuid$$;
   `);
   for (const arquivo of ["001_schema_inicial", "002_criar_negociacao", "003_catalogo_emissao",
-    "004_administracao", "005_integridade_comercial", "006_datas_e_planos"]) {
+    "004_administracao", "005_integridade_comercial", "006_datas_e_planos", "007_versionamento_catalogo",
+    "008_exigir_versao_catalogo"]) {
     await db.exec(ler("supabase/migrations/" + arquivo + ".sql"));
   }
   try { await importarCatalogo(db, original); } catch { throw new Error("Falha na preparação do catálogo local."); }
@@ -49,14 +53,50 @@ beforeAll(async () => {
       [id,id !== inativo]);
   }
   await usuario(vendedor);
-  catalogo = await rpc();
+  const dados = await rpc();
+  if (!dados) throw new Error("Catálogo indisponível");
+  catalogo = dados;
 }, 60000);
 
 afterAll(async () => { await db.close(); });
 
+test("diagnóstico confirma as 17 tabelas, os quatro eventos, o modo estrito e os privilégios",async()=>{
+  await db.exec("reset role");
+  const d = await db.exec(ler("supabase/diagnosticos/007_versionamento_catalogo.sql"));
+  expect(d[1].rows).toMatchObject([{linhas_esperado_1:1,exige_versao:true}]);
+  expect(d[2].rows).toEqual([]);
+  expect(d[3].rows).toHaveLength(3);
+  expect(d[4].rows).toHaveLength(3);
+  for (const papel of d[4].rows) expect(papel).toMatchObject({acesso_direto:false,insercao_direta:false});
+  expect(d[5].rows).toEqual([{retratos_com_campo_tecnico:0}]);
+});
+
+test.each([
+  ["regionais","nome"],["regionais_ufs","uf"],["bases","nome"],["bases_regionais","base_id"],
+  ["categorias","nome"],["listas_de_veiculos","id"],["marcas_por_lista","marca"],
+  ["servicos","nome"],["adicionais","nome"],["conflitos_adicionais","adicional_id"],
+  ["planos","nome"],["planos_regionais","plano_id"],["planos_servicos","detalhe"],
+  ["planos_adicionais","ordem"],["tabelas","nome"],["faixas","cobra_rastreador"],["mensalidades","valor_centavos"],
+])("alteração em %s invalida e rollback restaura o contador",async (tabela,coluna)=>{
+  await db.exec("reset role; begin");
+  const versao = async()=>BigInt((await db.query<{v:string}>(
+    "select versao::text v from cotacao_privado.versao_catalogo")).rows[0].v);
+  const antes = await versao();
+  try {
+    if (tabela==="conflitos_adicionais") await db.exec("truncate public.conflitos_adicionais");
+    else await db.exec(`update public.${tabela} set ${coluna}=${coluna}`);
+    expect(await versao()).toBeGreaterThan(antes);
+  } finally {
+    await db.exec("rollback");
+  }
+  expect(await versao()).toBe(antes);
+});
+
 test("RPC reproduz exatamente o adaptador, sem o documento privado", async () => {
   await usuario(vendedor);
   expect(isDeepStrictEqual(catalogo, await carregarCatalogo(db))).toBe(true);
+  const antigo = await db.query<{valor:Catalogo}>("select catalogo_cotacao() valor");
+  expect(isDeepStrictEqual(catalogo,antigo.rows[0].valor)).toBe(true);
   expect(Object.keys(catalogo)).not.toContain("casos_de_conferencia");
   await expect(db.query("select 1 from cotacao_privado.importacoes")).rejects.toMatchObject({ code:"42501" });
 });
@@ -70,10 +110,12 @@ test("a RPC não entrega dados a perfil ausente ou inativo, anônimo ou service_
   for (const id of [crypto.randomUUID(), inativo]) {
     await usuario(id);
     expect(await rpc() === null).toBe(true);
+    expect((await db.query("select catalogo_cotacao() valor")).rows).toEqual([{valor:null}]);
   }
   for (const papel of ["anon", "service_role"]) {
     await db.exec("set role " + papel);
     await expect(rpc()).rejects.toMatchObject({code:"42501"});
+    await expect(db.query("select catalogo_cotacao()")).rejects.toMatchObject({code:"42501"});
   }
 });
 
@@ -105,8 +147,9 @@ test("emissão do motor confere a origem e congela valores e serviços no histó
     if (r.status !== "ok") throw new Error("Prévia sintética inválida");
     const origem = { ...ids, cliente:cliente.nome, vendedor:"Teste", whatsapp:"+5511912345678", base:perfil.nome };
     const pedido = crypto.randomUUID();
+    const {rows:[{versao}]} = await db.query<{versao:string}>("select cotacao_privado.ler_versao_catalogo() versao");
     const emitir = () => db.query<{cotacao_id:string; token_proposta:string}>(
-      "select * from emitir_cotacao($1,$2,$3)",[id,vendedor,JSON.stringify({...r,pedido,_origem:origem})]);
+      "select * from emitir_cotacao($1,$2,$3)",[id,vendedor,JSON.stringify({...r,pedido,_origem:origem,_versao_catalogo:versao})]);
     await db.exec("update clientes set nome='Atualizado'; set role service_role; savepoint divergencia");
     await expect(emitir()).rejects.toMatchObject({code:"P3001"});
     await db.exec("rollback to divergencia");
@@ -124,6 +167,7 @@ test("emissão do motor confere a origem e congela valores e serviços no histó
     expect(registro).toHaveLength(1);
     const retrato = registro[0].retrato;
     expect(retrato).not.toHaveProperty("_origem");
+    expect(retrato).not.toHaveProperty("_versao_catalogo");
     expect(retrato.cliente).toEqual({nome:"Atualizado"});
     expect(retrato.veiculo).toEqual(r.veiculo);
     expect(retrato.planos).toEqual(r.planos);
@@ -144,7 +188,8 @@ test("rejeita veículo divergente, impede repetir o pedido e preserva o históri
   const n = (await db.query<{ id: string }>("select criar_negociacao(null,null,$1,$2) id",
     [JSON.stringify(cliente), JSON.stringify(veiculo)])).rows[0].id;
   const perfil = (await db.query<{base_id:string}>("select base_id from perfis where id=$1",[vendedor])).rows[0];
-  const resultado = { veiculo, base:perfil.base_id, data:"2026-09-01", valida_ate:"2026-09-08",
+  const {rows:[{versao}]} = await db.query<{versao:string}>("select cotacao_privado.ler_versao_catalogo() versao");
+  const resultado = { veiculo, _versao_catalogo:versao, base:perfil.base_id, data:"2026-09-01", valida_ate:"2026-09-08",
     regional:"r", nome_regional:"R", tabela:"t", nome_tabela:"T", categoria:"t",
     pedido:crypto.randomUUID(), status:"fora_da_tabela", motivo:"sem_faixa", planos:[], teto_centavos:null, cobre_desde:null };
   const emitir = () => db.query("select * from emitir_cotacao($1,$2,$3)", [n,vendedor,JSON.stringify(resultado)]);
