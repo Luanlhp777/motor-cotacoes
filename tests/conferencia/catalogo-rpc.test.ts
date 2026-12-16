@@ -38,7 +38,7 @@ beforeAll(async () => {
     create table auth.users(id uuid primary key);
     create function auth.uid() returns uuid language sql stable as $$select current_setting('test.uid',true)::uuid$$;
   `);
-  for (const arquivo of ["001_schema_inicial", "002_criar_negociacao", "003_catalogo_emissao"]) {
+  for (const arquivo of ["001_schema_inicial", "002_criar_negociacao", "003_catalogo_emissao", "004_administracao"]) {
     await db.exec(ler("supabase/migrations/" + arquivo + ".sql"));
   }
   try { await importarCatalogo(db, original); } catch { throw new Error("Falha na preparação do catálogo local."); }

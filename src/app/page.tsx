@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { ErroAcesso, exigirUsuario } from "../lib/auth/acesso";
 import { BotaoSair } from "./botao-sair";
 import { Marca } from "./marca";
@@ -27,6 +28,7 @@ export default async function Inicio() {
         </div>
       </header>
       <section className="mx-auto max-w-2xl px-5 py-12 sm:py-20">
+        <Link href="/admin" className="mb-8 inline-block rounded-xl bg-blue-700 px-5 py-3 font-semibold text-white">Painel administrativo →</Link>
         <p className="text-sm font-semibold text-blue-700">Meu perfil</p>
         <h1 className="mt-2 mb-8 text-4xl font-bold tracking-tight wrap-anywhere">{perfil.nome}</h1>
         <dl className="divide-y divide-slate-200 rounded-2xl bg-white px-6 py-2 shadow-sm">

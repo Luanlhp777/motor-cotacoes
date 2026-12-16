@@ -11,6 +11,7 @@
     "test:conferencia": "vitest run tests/conferencia",
     "test:all": "vitest run",
     "test:proposta": "node tests/navegador/proposta.mjs",
+    "test:admin": "node tests/navegador/admin.mjs",
     "test:importacao": "vitest run tests/importacao",
     "importar:catalogo": "node --env-file-if-exists=.env.importacao.local --import tsx scripts/importar-catalogo.ts"
   },

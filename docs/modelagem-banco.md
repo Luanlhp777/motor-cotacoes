@@ -161,7 +161,15 @@ Uma falha ao inserir a proposta desfaz também a cotação. A 003 impede duas em
 
 As permissões SQL delimitam operações e as políticas RLS delimitam linhas. O papel vem do perfil ativo vinculado a `auth.uid()`. A função auxiliar de leitura do papel usa `SECURITY DEFINER`, caminho de busca vazio e esquema privado para impedir recursão na política de perfis. Manter esse esquema fora da lista de esquemas expostos. Ver [RLS no Supabase](https://supabase.com/docs/guides/database/postgres/row-level-security) e [controle da Data API](https://supabase.com/docs/guides/database/hardening-data-api).
 
-O primeiro administrador deve ser provisionado por operação confiável após a criação da conta no [Supabase Auth](https://supabase.com/docs/guides/auth/managing-user-data). Não há senha local, promoção por metadados do usuário ou criação automática de administrador. Desativar o perfil preserva o histórico. A FK restringe a remoção do usuário vinculado. A criação das contas e a gestão de sessões ficam para a etapa de autenticação.
+O primeiro administrador deve ser provisionado por operação confiável após a criação da conta no [Supabase Auth](https://supabase.com/docs/guides/auth/managing-user-data). Não há senha local, promoção por metadados do usuário ou criação automática de administrador. Desativar o perfil preserva o histórico. A FK restringe a remoção do usuário vinculado. As demais contas podem ser provisionadas pelo [painel administrativo](administracao.md).
+
+A migration 004 acrescenta a RPC transacional `public.salvar_configuracao(text,jsonb)` e o gatilho de proteção de `perfis`. Preserva as tabelas, as políticas RLS e o contrato de emissão anteriores.
+
+**Validação manual no Supabase real.** A equipe aplicou a 004 pelo SQL Editor, conferiu as permissões da RPC e confirmou o gatilho `proteger_administrador` habilitado. As alterações temporárias confirmaram a independência entre preço padrão e regional, o uso da mensalidade vigente em nova simulação e a preservação do retrato da cotação nº 1. A equipe restaurou e conferiu os preços das duas vigências diretamente no PostgreSQL.
+
+O provisionamento e a posterior desativação do Vendedor Teste pelo painel confirmaram o isolamento das carteiras, a resposta HTTP 404 ao acessar a cotação de outro vendedor e o bloqueio após desativação. A conferência terminou com 3 perfis (2 ativos), 2 negociações, 2 cotações e 1 proposta. O [relatório do painel](administracao.md#validações-manuais-no-supabase-real) detalha os valores e os cenários.
+
+**Verificações automatizadas locais.** A suíte usa PGlite descartável para testar permissões, rollback, proteção administrativa e imutabilidade do histórico. Os testes de navegador usam serviços simulados. Permanecem pendentes os testes de concorrência com conexões independentes e a validação no domínio HTTPS publicado.
 
 A proposta utiliza UUID v4 aleatório gerado no banco. O link é uma credencial de posse. A rota `/proposta/[token]` consulta o token exato pelo servidor, rejeita propostas inexistentes ou revogadas e permite acesso até o fim do último dia de validade em Brasília. Evitar tokens em logs. Não existe política anônima nem função pública de consulta no banco. A `service_role` não pode inserir diretamente em `cotacoes` ou `propostas`. A única atualização direta permitida nessas tabelas é a data de revogação da proposta.
 
