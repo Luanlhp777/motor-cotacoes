@@ -5,15 +5,17 @@
 | Aplicação em produção | [kartflux.vercel.app](https://kartflux.vercel.app) |
 | Hospedagem | Vercel |
 | Código-fonte | [Luanlhp777/motor-cotacoes](https://github.com/Luanlhp777/motor-cotacoes) no GitHub |
-| Commit de referência da implantação | [`5d764b2` — identidade visual KartFlux](https://github.com/Luanlhp777/motor-cotacoes/commit/5d764b2f66082fefe9af9e4bf14a8290676d3899) |
+| Commit de referência da implantação | [`dbea4a8`](https://github.com/Luanlhp777/motor-cotacoes/commit/dbea4a8958ec7587812d18748179fe36a525f589) |
 | Autenticação e persistência | Supabase Auth e PostgreSQL |
-| Homologação funcional | 16/12/2026 |
+| Homologação funcional | Versão publicada e aprovada pela equipe com as migrations 001–008 |
 
 ## Integração dos ambientes
 
 O GitHub mantém o código da aplicação Next.js hospedada na Vercel. A versão de referência está na branch `main`. O servidor atende as páginas, as Server Actions e a rota de consulta FIPE. O Supabase fornece a identidade da sessão, os perfis, o catálogo relacional e os registros comerciais.
 
-A equipe aplicou as [migrations 001 a 004](../supabase/migrations) no Supabase e realizou a [carga inicial do catálogo](importacao-catalogo.md) em um procedimento administrativo separado. O comando `npm run build` compila a aplicação. Ele não aplica migrations nem importa o catálogo. Uma nova implantação da aplicação não exige repetir a carga.
+A equipe confirmou a aplicação das [migrations 001–008](../supabase/migrations) no Supabase. A [carga inicial do catálogo](importacao-catalogo.md) foi um procedimento administrativo separado. O comando `npm run build` apenas compila a aplicação. Uma nova implantação não exige repetir a carga.
+
+A aplicação usa `catalogo_cotacao_versionado()` desde a transição descrita no [KF-012](kf-012.md). A 007 introduziu a leitura e a conferência transacional. A 008 encerrou a compatibilidade com emissores que omitem a versão. Uma reversão da aplicação precisa preservar esse contrato.
 
 A equipe utiliza o mesmo sistema para os perfis de administrador e vendedor. O servidor verifica o perfil ativo e o papel em cada operação protegida. A página pública usa o identificador do link para localizar a proposta e exibe os dados autorizados do retrato imutável, sem depender da sessão do vendedor.
 
@@ -34,7 +36,7 @@ Mantenha a conexão PostgreSQL `CATALOGO_IMPORT_DATABASE_URL` e os certificados 
 
 ## Homologação manual em produção
 
-A equipe relatou a aprovação dos seguintes cenários em **16/12/2026**, na aplicação publicada. A janela anônima do navegador permite verificar o comportamento sem uma sessão anterior e não requer habilitar usuários anônimos no Supabase Auth.
+A equipe confirmou a homologação funcional de `dbea4a8`. A tabela reúne as evidências manuais registradas em **16/12/2026** no domínio publicado ao longo da homologação. A janela anônima permite verificar o acesso sem sessão anterior, sem habilitar usuários anônimos no Supabase Auth.
 
 | Cenário | Resultado observado |
 | --- | --- |
@@ -53,14 +55,18 @@ A equipe relatou a aprovação dos seguintes cenários em **16/12/2026**, na apl
 
 A equipe criou uma nova chave secreta no Supabase, atualizou os ambientes local e de produção e concluiu uma nova implantação na Vercel. Em seguida, revogou a chave anterior e confirmou novamente o acesso à proposta pública. O registro descreve o procedimento manual sem armazenar os valores das chaves.
 
-## Verificações automatizadas locais anteriores
+## Verificações automatizadas locais
 
-A suíte Vitest registrou **256 testes aprovados em 15 arquivos** no ambiente local. As suítes de navegador `npm run test:admin` e `npm run test:proposta` passaram separadamente com serviços simulados. Os testes de integração usaram bancos PGlite descartáveis. Os [comandos de reprodução](../README.md#testes-e-validação) estão no README.
+| Verificação | Resultado registrado | Ambiente |
+| --- | --- | --- |
+| `npm run test:all` | **358 testes Vitest aprovados**, incluindo os **10 casos oficiais P01–P10** | Motor e integrações locais com PGlite descartável |
+| `npm run test:concorrencia` | Aprovado com duas conexões independentes, incluindo bloqueios, concorrência administrativa, rollback, duplicidade e falha de serialização | PostgreSQL 17.12 descartável em `127.0.0.1` |
+| `npm run test:admin` e `npm run test:proposta` | Fluxos de navegador aprovados nas verificações locais registradas | Serviços simulados |
 
-A contagem de 256 refere-se exclusivamente ao Vitest local. A homologação em produção foi manual. Os testes automatizados não foram executados contra o banco de produção.
+O ensaio PostgreSQL e as suítes de navegador são independentes da contagem Vitest. Os dez casos oficiais fazem parte da suíte. Esses testes não foram executados contra a produção. Consulte os [comandos de reprodução](../README.md#testes-e-validação).
 
 ## Limites da homologação
 
 Os registros das etapas anteriores descrevem o estado das verificações na época de cada entrega. A homologação acima confirma o acesso pelo domínio publicado e o uso em celular físico. Ela não atesta uma auditoria dos atributos dos cookies, a renovação de uma sessão real expirada, a expiração e revogação de links reais, a entrega de mensagens pelo WhatsApp ou a política de retenção de URLs nos logs da hospedagem.
 
-Também permanece a necessidade de testar alterações simultâneas do catálogo e emissão com conexões PostgreSQL independentes. A [análise de concorrência](administracao.md#emissão-e-concorrência) descreve a janela entre a leitura final e a gravação e uma possível evolução.
+O [ensaio de concorrência](kf-012.md#ensaio-descartável) verifica a consistência transacional em banco local. A latência e a frequência de conflitos sob carga de produção dependem do uso real.

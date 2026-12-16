@@ -8,6 +8,8 @@ KartFlux é uma plataforma demonstrativa de cotações veiculares e gestão come
 
 A área interna exige uma conta provisionada e um perfil ativo. KartFlux é uma identidade fictícia deste projeto e não representa uma empresa de proteção veicular.
 
+**Entrega do desafio técnico da Pancore.** A versão `dbea4a8` foi homologada em produção com as migrations 001–008. A validação local registrou 358 testes Vitest aprovados, incluindo os dez casos oficiais P01–P10. O ensaio de concorrência passou separadamente em PostgreSQL 17.12.
+
 ## Fluxo de trabalho
 
 | Acesso | Funcionalidades |
@@ -38,7 +40,9 @@ flowchart TD
     Pagina -->|Leitura por token| DB
 ```
 
-As setas indicam chamadas e acessos aos dados. O cotador lê a negociação e reconstrói o catálogo pela RPC `catalogo_cotacao` sob a sessão do vendedor. O motor recebe o catálogo como argumento e não depende de rede, interface ou banco. O servidor envia à interface os resultados necessários à comparação e repete o cálculo antes de emitir.
+O servidor lê a negociação e chama `catalogo_cotacao_versionado()` com a sessão do vendedor. A RPC devolve o catálogo e sua versão no mesmo snapshot. O motor recebe apenas os dados de cálculo, sem depender de rede, interface ou banco. Antes de emitir, o servidor relê o catálogo, recalcula e compara a assinatura comercial da prévia.
+
+A RPC `emitir_cotacao` exige a versão da releitura e a confere sob bloqueio compartilhado na transação que grava a cotação e, quando há preço, a proposta. Um conflito desfaz a emissão e exige nova conferência. O contador técnico fica fora da assinatura, do retrato e da proposta pública.
 
 Durante o cadastro do veículo, a rota protegida [`GET /api/fipe`](src/app/api/fipe/route.ts) consulta a API FIPE v2. A [importação administrativa](scripts/importar-catalogo.ts) usa uma conexão PostgreSQL com TLS, separada do fluxo web.
 
@@ -58,13 +62,13 @@ Durante o cadastro do veículo, a rota protegida [`GET /api/fipe`](src/app/api/f
 
 ## Como a cotação é calculada
 
-O ponto de entrada é [`calcularCotacao(entrada, catalogo)`](src/domain/cotacao/index.ts). A data inicial do cotador é o dia corrente em Brasília. O vendedor pode escolher outra data para consultar vigências históricas.
+O ponto de entrada é [`calcularCotacao(entrada, catalogo)`](src/domain/cotacao/index.ts). A data inicial do cotador é o dia corrente em Brasília. O vendedor pode escolher outra data para consultar vigências históricas. O servidor rejeita datas futuras em simulações e emissões. O banco também verifica a data em cada nova cotação, com ou sem preço.
 
 1. **Base e regional.** A UF de circulação determina a regional, que deve ser atendida pela base do vendedor. O motor só dispensa a UF se a base atender uma única regional.
 2. **Vigência.** Os dois extremos do período são inclusivos. Uma data final ausente indica vigência aberta. Entre tabelas válidas, prevalece o início mais recente.
 3. **Veículo.** Para carros e motos, o motor normaliza marca e modelo, removendo acentos e caracteres não alfanuméricos e convertendo para maiúsculas. Na lista da tabela, a versão exata prevalece sobre a família de prefixo mais longo. Em empate, vale o menor valor de desempate da categoria. Caminhões seguem a categoria do tipo. O motor verifica o ano mínimo quando aplicável.
 4. **Faixa e participação.** A faixa FIPE inclui os dois limites. A adesão específica da faixa prevalece sobre o padrão da tabela, inclusive quando vale zero. A participação pode ser fixa ou proporcional à FIPE em pontos-base. A faixa também determina a exigência de rastreador.
-5. **Planos.** Entram na comparação os planos que atendem a regional e têm mensalidade na faixa, em ordem de apresentação. Serviços, detalhes e preços dos adicionais vêm da composição regional. O motor rejeita adicionais incompatíveis no mesmo plano.
+5. **Planos.** O tipo de veículo do plano deve coincidir com o da categoria. A comparação considera o atendimento regional, a mensalidade na faixa e a ordem de apresentação. Serviços, detalhes e preços dos adicionais vêm da composição regional. O motor rejeita adicionais incompatíveis no mesmo plano.
 6. **Ajustes.** O cupom opcional de 5%, 10% ou 15% incide sobre a mensalidade original somada aos adicionais selecionados em cada plano. A adesão é negociada separadamente por plano. A mensalidade final não é editável diretamente.
 
 Valores monetários são inteiros em centavos. O cálculo proporcional usa `BigInt` para o produto intermediário e arredonda meio centavo para cima. A validade termina sete dias após a data da cotação, incluindo o último dia em Brasília.
@@ -117,7 +121,7 @@ Somente as duas variáveis com prefixo `NEXT_PUBLIC_` são destinadas ao navegad
 
 ### 3. Preparar o banco de desenvolvimento
 
-**Se o banco já estiver configurado e carregado, pule as etapas de criação e importação.** Em um projeto Supabase vazio, use o SQL Editor com o proprietário do esquema. Aplique cada arquivo completo uma única vez, na ordem abaixo, confirmando o sucesso antes de continuar.
+Em um projeto Supabase vazio, use o SQL Editor com o proprietário do esquema. Aplique cada arquivo completo uma única vez, na ordem abaixo, confirmando o sucesso antes de continuar. Em uma instalação já atualizada e carregada, pule a criação e a importação. Para atualizar uma versão antiga em uso, consulte a [transição em duas etapas](docs/kf-012.md#implantação-em-duas-etapas).
 
 | Ordem | Migration | Finalidade |
 | --- | --- | --- |
@@ -125,8 +129,12 @@ Somente as duas variáveis com prefixo `NEXT_PUBLIC_` são destinadas ao navegad
 | 2 | [002_criar_negociacao.sql](supabase/migrations/002_criar_negociacao.sql) | Criação transacional da negociação sob RLS. |
 | 3 | [003_catalogo_emissao.sql](supabase/migrations/003_catalogo_emissao.sql) | Leitura do catálogo, conferência do veículo e proteção contra repetição do pedido. |
 | 4 | [004_administracao.sql](supabase/migrations/004_administracao.sql) | Gravações administrativas transacionais e proteção dos administradores. |
+| 5 | [005_integridade_comercial.sql](supabase/migrations/005_integridade_comercial.sql) | Permissões por coluna, validação cadastral e abertura em `novo_lead`. |
+| 6 | [006_datas_e_planos.sql](supabase/migrations/006_datas_e_planos.sql) | Datas de cotação e compatibilidade de tipos entre planos e categorias. |
+| 7 | [007_versionamento_catalogo.sql](supabase/migrations/007_versionamento_catalogo.sql) | Leitura versionada e conferência transacional do catálogo. |
+| 8 | [008_exigir_versao_catalogo.sql](supabase/migrations/008_exigir_versao_catalogo.sql) | Versão obrigatória em toda emissão. |
 
-O esquema pressupõe o Auth e os papéis do Supabase. Mantenha `cotacao_privado` fora dos esquemas expostos pela Data API. A validação documentada da migration inicial registrou PostgreSQL 17.12, 24 tabelas públicas, uma privada, RLS nas 25 tabelas e 46 políticas.
+O esquema pressupõe o Auth e os papéis do Supabase. Mantenha `cotacao_privado` fora dos esquemas expostos pela Data API. Consulte a [matriz de permissões](docs/modelagem-banco.md#segurança-e-compartilhamento).
 
 ### 4. Importar o catálogo oficial uma única vez
 
@@ -179,6 +187,7 @@ Abra [http://localhost:3000](http://localhost:3000) e entre com a conta provisio
 | `npm run test:conferencia` | Casos oficiais e integração do catálogo pela RPC em PGlite. |
 | `npm run test:importacao` | Carga em memória, duplicidade, falhas e rollback. |
 | `npm run test:all` | Suíte Vitest completa, incluindo testes comerciais e administrativos. |
+| `npm run test:concorrencia` | Ensaio separado com duas conexões independentes em PostgreSQL 17.12 local e descartável. |
 | `npm run test:admin` | Navegador com serviços simulados para o painel administrativo. |
 | `npm run test:proposta` | Navegador com serviços simulados para proposta e compartilhamento. |
 | `npm run lint` | ESLint. |
@@ -190,11 +199,13 @@ A conferência, a importação e a suíte completa exigem `reference/dados.json`
 
 Os testes de navegador são separados do Vitest. Usam Edge instalado por padrão e aceitam `BROWSER_CHANNEL` para outro canal instalado. Encerre `next dev` e execute as suítes de navegador uma por vez, antes da geração de tipos e do build.
 
-A validação local anterior registrou **256 testes Vitest aprovados**. A [homologação em produção](docs/implantacao.md) registra separadamente os fluxos manuais realizados em 16/12/2026.
+Para o [ensaio de concorrência](docs/kf-012.md#ensaio-descartável), use uma cópia isolada sem arquivos de ambiente, com `reference/dados.json` e os binários do PostgreSQL 17.12, incluindo `initdb`, `postgres`, `pg_ctl` e a extensão `btree_gist`. Para indicar o diretório dos binários, execute `npm run test:concorrencia -- "<diretório-bin>"`. O ensaio cria seu próprio banco em `127.0.0.1`.
+
+Consulte os [resultados locais e a homologação manual em produção](docs/implantacao.md) para distinguir o alcance de cada verificação.
 
 ## Limitações e possíveis evoluções
 
-- **Concorrência.** A leitura final do catálogo e a emissão são requisições distintas. Uma evolução proposta é conferir uma revisão do catálogo dentro da transação de emissão e testar as duas ordens de gravação com conexões independentes.
+- **Concorrência.** A versão é global. Uma alteração em outra regional pode exigir nova conferência. Se isso se tornar frequente, vale medir os conflitos antes de mudar a granularidade do controle.
 - **Reenvio.** O índice único protege a mesma negociação e pedido. Outra prévia pode gerar novo pedido. Em caso de resposta incerta, consulte o histórico antes de repetir. Uma evolução seria recuperar o resultado do pedido anterior.
 - **FIPE.** O provedor externo pode ficar indisponível ou limitar requisições. Há preenchimento manual. Para zero-quilômetro, o código especial `32000` não é gravado como ano-modelo. Se o provedor não retornar um ano real, o vendedor deve informá-lo.
 - **Contas.** Criar uma conta no Auth e vinculá-la ao perfil são operações distintas. Se o vínculo não for confirmado, confira ambos os registros antes de tentar novamente. Sem perfil ativo, a área interna permanece bloqueada.

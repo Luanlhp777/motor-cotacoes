@@ -4,6 +4,8 @@ A [migration inicial](../supabase/migrations/001_schema_inicial.sql) cria a estr
 
 ## Aplicação no Supabase
 
+A versão `dbea4a8` está homologada com as migrations **001–008** aplicadas em produção. A [sequência de instalação](../README.md#3-preparar-o-banco-de-desenvolvimento) descreve o banco completo. As contagens abaixo registram a etapa inicial.
+
 O responsável pelo projeto aplicou manualmente a migration 001 no SQL Editor do Supabase e informou sucesso no PostgreSQL 17.12. As verificações no ambiente real confirmaram 24 tabelas públicas, uma privada, RLS nas 25 tabelas, 46 políticas, extensão `btree_gist` instalada e permissões corretas da RPC `emitir_cotacao`.
 
 Em 15/12/2026, o [importador administrativo](importacao-catalogo.md#validação-no-supabase) confirmou a carga da versão `2026-12-14` pelo Session Pooler com certificado TLS validado. Uma conexão independente de leitura confirmou as [contagens das 25 tabelas](importacao-catalogo.md#contagens-no-supabase-após-o-commit), a integridade do catálogo e as cinco etapas do funil. P01 a P10 passaram antes e depois do COMMIT. Não reaplicar a migration nem repetir a carga inicial nesse ambiente.
@@ -32,7 +34,7 @@ erDiagram
     COTACOES ||--o| PROPOSTAS : publica
 ```
 
-Todas as tabelas ficam em `public`, exceto a origem de importação e as funções auxiliares em `cotacao_privado`. A autenticação pertence ao Supabase. Os IDs textuais do catálogo coincidem com os do JSON. Registros operacionais usam UUID. O número comercial da cotação é independente da chave primária e do token da proposta.
+O esquema `public` reúne as tabelas comerciais e o catálogo. O esquema `cotacao_privado` guarda a importação, o controle de versão e funções auxiliares. O Supabase gerencia a autenticação. Os IDs textuais do catálogo coincidem com os do JSON. Registros operacionais usam UUID. O número comercial da cotação é independente da chave primária e do token da proposta.
 
 ## Identidade, carteira e funil
 
@@ -74,6 +76,7 @@ A UF do veículo preserva a sigla informada. Uma alteração no mapa de regionai
 | `faixas` | Cada intervalo pertence a uma tabela e categoria. Guarda limites, adesão opcional, rastreador e participação fixa ou percentual. |
 | `mensalidades` | Relação N:N entre faixa e plano. Cada par tem um valor original. A ausência do par significa ausência de preço. |
 | `cotacao_privado.importacoes` | Arquivo JSONB por versão para manter integralmente o conteúdo lógico recebido, inclusive moeda, notas, campos extras e casos de conferência. Acesso reservado ao processo privilegiado de importação. |
+| `cotacao_privado.versao_catalogo` | Uma linha de controle global com contador e indicador de obrigatoriedade. A data do documento de importação continua identificando a carga de origem. |
 
 ### Decisões de cálculo e integridade
 
@@ -82,7 +85,7 @@ A UF do veículo preserva a sigla informada. Uma alteração no mapa de regionai
 - R4 permite vigências sobrepostas. A chave única por regional e início evita empate sem critério definido. A consulta filtra ambas as pontas inclusivas, admite fim nulo e escolhe o início mais recente.
 - A extensão `btree_gist` permite combinar as igualdades de tabela e categoria com exclusão por intervalo inclusivo. As faixas 0–100 e 101–200 são válidas. Começar a segunda em 100 compartilharia um centavo e é rejeitado. Lacunas continuam possíveis.
 - O teto é o máximo de `fipe_ate_centavos` por tabela e categoria. Conferir esse máximo com o JSON na importação. Não criar faixas artificiais para categorias sem preço. Caminhão dispensa lista na classificação.
-- A composição e os preços da faixa são independentes. A R12 usa a interseção das mensalidades com os planos habilitados na regional. Excluir uma habilitação remove seus itens. Excluir uma tabela remove faixas e respectivas mensalidades. Nenhuma dessas ações se propaga às emissões.
+- A composição e os preços da faixa são independentes. A R12 usa a interseção das mensalidades com os planos habilitados na regional. Excluir uma habilitação remove seus itens. Excluir uma tabela remove faixas e respectivas mensalidades. Nenhuma dessas ações se propaga às emissões. A migration 006 impede mensalidades entre planos e categorias de tipos de veículo distintos. O motor também verifica essa compatibilidade.
 - Os índices atendem busca por regional e vigência, faixa e categoria, relacionamentos inversos, carteira, etapa, histórico por negociação e vendedor e consulta por token. As PKs e restrições únicas já criam índices.
 
 ## Importação inicial e montagem de Catalogo
@@ -121,15 +124,19 @@ O responsável pelo projeto conferiu as permissões de `public.catalogo_cotacao`
 | nº 1 | Plano Principal com mensalidade final de R$ 350,15, adesão de R$ 149,90 e proposta vinculada. O retrato permaneceu inalterado quando a FIPE do cadastro passou temporariamente para R$ 79.000,00. O valor original foi restaurado. |
 | nº 2 | FIPE fictícia de R$ 1.000.000,00, status `fora_da_tabela`, motivo `acima_do_teto`, lista de planos vazia e nenhuma proposta vinculada. |
 
-Os testes automatizados de rollback, repetição de pedido e isolamento de carteiras foram executados em PGlite. Permanecem pendentes a concorrência com conexões independentes, o isolamento entre vendedores no ambiente real e a validação em HTTPS.
+O [registro de homologação](implantacao.md) distingue os testes locais das verificações manuais no domínio publicado. A equipe também verificou o isolamento de carteiras durante a validação administrativa.
 
-O servidor autentica o vendedor, verifica o vínculo com a negociação, carrega o veículo e o catálogo consistente e executa o motor TypeScript. Ao resultado calculado acrescenta o identificador do pedido, o nome da categoria e os dados para conferência da origem. O servidor não aceita preços de mensalidade ou retratos prontos do formulário. A credencial privilegiada ignora RLS e só pode existir no servidor.
+### Leitura e emissão na versão atual
+
+O servidor autentica o vendedor, confere a negociação e lê o veículo. A RPC `public.catalogo_cotacao_versionado()` reúne o resultado de `public.catalogo_cotacao()` sob RLS e o contador no mesmo snapshot. Antes de emitir, o servidor recalcula e compara o SHA-256 da prévia, sem incluir o contador nessa assinatura. Acrescenta ao resultado o pedido, o nome da categoria, os dados de origem e a versão decimal da releitura em `p_resultado._versao_catalogo`. O formulário não fornece o contador, preços finais ou retratos prontos.
 
 ### Chamada transacional
 
 Usar `public.emitir_cotacao(p_negociacao_id uuid, p_vendedor_id uuid, p_resultado jsonb)`. A função retorna uma linha com `cotacao_id`, `numero` e `token_proposta`. Somente `service_role` entre os papéis da aplicação possui `EXECUTE`. A função usa `SECURITY DEFINER`, caminho de busca vazio e objetos qualificados. A migration revoga os privilégios de execução de `PUBLIC`, `anon` e `authenticated` na mesma transação de criação, conforme as [orientações sobre permissões de funções do Supabase](https://supabase.com/docs/guides/database/functions).
 
 A função confere o vendedor ativo, o papel, a titularidade da negociação e a base do resultado. Mantém bloqueios de leitura compartilhados na negociação, no cliente e no perfil até o fim da transação. Na 003, o gatilho `conferir_veiculo` também bloqueia o veículo e a base, compara o veículo com o resultado e verifica os vínculos e os dados comerciais enviados em `_origem`. Remove esse campo auxiliar e preserva o nome da base. Autenticação e cálculo continuam no servidor.
+
+A migration 007 introduziu gatilhos por instrução nas 17 tabelas que compõem o catálogo. O contador avança na transação de escrita e volta ao valor anterior em caso de rollback. A 008 tornou obrigatória a versão para emissões com e sem preço. Após as inserções provisórias, `emitir_cotacao` confere a linha de controle com `FOR SHARE NOWAIT`. Versão ausente, nula, inválida ou divergente, ou conflito no bloqueio da linha, impede a confirmação (`P3003`). Cotação e proposta são desfeitas juntas. O contador fica fora do retrato e da proposta pública.
 
 | Resultado | Gravação | Retorno |
 |---|---|---|
@@ -144,20 +151,26 @@ Uma falha ao inserir a proposta desfaz também a cotação. A 003 impede duas em
 - `erro` interrompe o fluxo. `fora_da_tabela` registra motivo, veículo, regional, tabela, categoria quando conhecida, teto ou ano de cobertura aplicável e planos vazios. `ok` exige planos e faixa.
 - Nos dois estados graváveis, a função preserva em `retrato.cliente.nome`, `retrato.vendedor.nome` e `retrato.vendedor.whatsapp` os valores dos cadastros na emissão. Substitui os objetos `cliente` e `vendedor` eventualmente recebidos. Alterações de cadastro posteriores não mudam esses dados.
 - O único campo copiado do cliente é o nome. A proposta pública deve selecionar explicitamente os campos autorizados do retrato e exibir o WhatsApp comercial do vendedor. Nunca divulgar telefone, WhatsApp privado, e-mail ou outros contatos do cliente. Não retornar o JSON integral nem consultar o contato atual para uma proposta antiga.
-- O banco gera o número sequencial e o instante de emissão. A sequência pode ter lacunas após falhas ou reversões. A data comercial usada no cálculo determina a validade de sete dias. A data de emissão é um instante com fuso. Usar o calendário de São Paulo na aplicação.
+- O banco gera o número e o instante de emissão. A sequência admite lacunas. A migration 006 rejeita datas futuras em `BEFORE INSERT` segundo `America/Sao_Paulo`. A restrição `CHECK NOT VALID` compara os dados da linha sem revalidar o histórico. A R25 mantém `valida_ate = data + 7`. Datas históricas são permitidas e podem resultar em propostas já expiradas.
 - O gatilho acrescenta `numero`, `emitida_em` e `cotado_por` ao JSON, completando o contrato `RegistroCotacao`. O banco confere campos estruturais, status, datas, limites da faixa e valores monetários presentes. A validação completa dos planos, dos descontos e da fidelidade ao catálogo permanece com o motor e o servidor.
 - Cada plano conserva nome, serviços em texto, todos os adicionais com preço e seleção, totais, cupom, adesões, mensalidades e indicador de escolha. O histórico usa as cópias no JSON. Não há FKs do retrato para preços mutáveis.
 - Perfis de aplicação não recebem permissão para alterar ou excluir cotações. Um gatilho adicional rejeita `UPDATE`, `DELETE` e `TRUNCATE`, inclusive quando RLS é ignorada. Correções exigem outra emissão. O proprietário do esquema mantém poderes de DDL, portanto deve ter acesso restrito.
 
 ## Segurança e compartilhamento
 
-| Recurso | Vendedor ativo | Administrador ativo | Anônimo ou perfil inativo |
+| Recurso na Data API | Vendedor ativo | Administrador ativo | Sem sessão ou sem perfil ativo |
 |---|---|---|---|
 | Perfil | Consulta o próprio | Consulta, cria e altera | Sem acesso |
 | Catálogo e etapas | Consulta | Consulta e administra | Sem acesso |
-| Clientes, veículos e negociações | Consulta, cria e atualiza a própria carteira | Consulta, cria e atualiza todas as carteiras | Sem acesso |
+| Clientes | Consulta, cria e edita na própria carteira | Consulta e edita em todas as carteiras, sem criar | Sem acesso |
+| Veículos | Consulta, cria e edita na própria carteira | Consulta e edita em todas as carteiras, sem criar | Sem acesso |
+| Negociações | Consulta, abre em `novo_lead` e movimenta na própria carteira | Consulta e movimenta em todas as carteiras, sem criar | Sem acesso |
 | Cotações e propostas | Consulta as próprias | Consulta todas | Sem acesso |
 | Documento de importação | Sem acesso | Sem acesso pela aplicação | Sem acesso |
+| Controle de versão | Leitura pela RPC versionada | Leitura pela RPC versionada | Sem acesso |
+| `emitir_cotacao` | Solicita pelo servidor, sem execução direta | Sem execução direta | Sem acesso |
+
+A migration 005 restringe as colunas graváveis. Clientes admitem nome, celular e e-mail. Veículos admitem placa, tipo, marca, modelo, ano-modelo, valor FIPE e UF. O vínculo com o cliente entra apenas na criação do veículo. A negociação recebe cliente e veículo na criação e permite atualizar somente `etapa_id`. O banco define identificadores, responsável e datas de criação. A RPC `criar_negociacao` continua como `SECURITY INVOKER`. Nenhum dos dois perfis pode excluir esses registros.
 
 As permissões SQL delimitam operações e as políticas RLS delimitam linhas. O papel vem do perfil ativo vinculado a `auth.uid()`. A função auxiliar de leitura do papel usa `SECURITY DEFINER`, caminho de busca vazio e esquema privado para impedir recursão na política de perfis. Manter esse esquema fora da lista de esquemas expostos. Ver [RLS no Supabase](https://supabase.com/docs/guides/database/postgres/row-level-security) e [controle da Data API](https://supabase.com/docs/guides/database/hardening-data-api).
 
@@ -169,16 +182,16 @@ A migration 004 acrescenta a RPC transacional `public.salvar_configuracao(text,j
 
 O provisionamento e a posterior desativação do Vendedor Teste pelo painel confirmaram o isolamento das carteiras, a resposta HTTP 404 ao acessar a cotação de outro vendedor e o bloqueio após desativação. A conferência terminou com 3 perfis (2 ativos), 2 negociações, 2 cotações e 1 proposta. O [relatório do painel](administracao.md#validações-manuais-no-supabase-real) detalha os valores e os cenários.
 
-**Verificações automatizadas locais.** A suíte usa PGlite descartável para testar permissões, rollback, proteção administrativa e imutabilidade do histórico. Os testes de navegador usam serviços simulados. Permanecem pendentes os testes de concorrência com conexões independentes e a validação no domínio HTTPS publicado.
+**Verificações automatizadas locais.** PGlite cobre permissões, rollback, proteção administrativa e imutabilidade. As suítes de navegador usam serviços simulados. O [ensaio PostgreSQL](kf-012.md#ensaio-descartável) usa duas conexões reais em uma instância local descartável.
 
 A proposta utiliza UUID v4 aleatório gerado no banco. O link é uma credencial de posse. A rota `/proposta/[token]` consulta o token exato pelo servidor, rejeita propostas inexistentes ou revogadas e permite acesso até o fim do último dia de validade em Brasília. Evitar tokens em logs. Não existe política anônima nem função pública de consulta no banco. A `service_role` não pode inserir diretamente em `cotacoes` ou `propostas`. A única atualização direta permitida nessas tabelas é a data de revogação da proposta.
 
 ## Verificação local
 
-Os testes automatizados de [negociação](../tests/comercial/negociacao.test.ts) executam as migrations 001 e 002 em PGlite descartável com dados fictícios. Os testes de rollback, isolamento entre vendedores, gravação de novas negociações com cadastros existentes e movimentação por todas as etapas foram realizados apenas nesse ambiente local.
+A execução local registrou **358 testes Vitest aprovados**, incluindo os dez casos P01–P10. Os [testes de negociação](../tests/comercial/negociacao.test.ts) usam PGlite e dados fictícios para verificar criação, reutilização, rollback, isolamento e movimentação no funil. Separadamente, `npm run test:concorrencia` passou em PostgreSQL 17.12 com duas sessões independentes, cobrindo a transição 006–008, bloqueios, alterações administrativas, rollback, duplicidade e falha de serialização.
 
-Executar [emissao.sql](../supabase/tests/emissao.sql) como proprietário, apenas em banco local descartável com a migration aplicada e papéis do Supabase disponíveis. Com `psql` conectado a esse ambiente, usar `\set ON_ERROR_STOP on` e depois `\i supabase/tests/emissao.sql`. A suíte usa registros fictícios, alterna papéis e força uma falha no segundo INSERT com um gatilho de teste. O `ROLLBACK` final desfaz os registros e objetos de teste. Os números de sequência consumidos não são recuperados.
+O roteiro histórico [emissao.sql](../supabase/tests/emissao.sql) é destinado à migration inicial em banco descartável. Ele não fornece a versão exigida pela 008. Para validar o contrato atual, use as suítes acima. Nunca execute os roteiros de teste em produção.
 
-## Limites desta etapa
+## Pré-requisitos da instalação
 
-A migration inicial pressupõe ambiente Supabase com `auth.users`, `auth.uid()`, papéis padrão e permissão para habilitar `btree_gist`. Não provisiona usuários, etapas ou dados de catálogo. O importador cria as etapas e o catálogo. A validação manual da emissão ocorreu na etapa do cotador, após a aplicação da migration 003.
+O banco pressupõe `auth.users`, `auth.uid()`, papéis do Supabase e permissão para habilitar `btree_gist`. As migrations não provisionam usuários. O importador cria as etapas e o catálogo em uma instalação vazia. Não repita a carga em uma base já populada.

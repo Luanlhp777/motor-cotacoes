@@ -1,6 +1,6 @@
 # Painel administrativo
 
-Na etapa iniciada em 93df446, o perfil do administrador em `/` passou a oferecer acesso a `/admin`. O vendedor continua no início comercial. O painel depende das migrations 001 a 004.
+Na versão `dbea4a8`, homologada com as migrations 001–008, o administrador acessa `/admin` a partir de `/`. O vendedor permanece no início comercial. O administrador pode consultar todas as carteiras e editar os campos autorizados. Só o vendedor cria clientes, veículos e negociações na própria carteira. Consulte a [matriz de permissões](modelagem-banco.md#segurança-e-compartilhamento).
 
 ## Acesso e fluxo de dados
 
@@ -21,7 +21,7 @@ Na etapa iniciada em 93df446, o perfil do administrador em `/` passou a oferecer
 | Tabelas de preços | A criação associa regional e lista. A edição preserva esses vínculos. O filtro de data considera os dois extremos, fim aberto e início mais recente por regional antes de filtrar por categoria, conforme R4. Sem data, o histórico de vigências fica disponível. |
 | Faixas de uma tabela | Salve limites FIPE inclusivos, adesão opcional, participação fixa ou percentual, rastreador e mensalidades. A exclusão GiST da 001 impede interseção inclusive no mesmo extremo dentro de uma categoria e tabela. A atualização das mensalidades integra a mesma transação. |
 
-Os campos em reais usam vírgula decimal e conversão textual para inteiros em centavos. Na participação percentual, 7,55 corresponde a 755 pontos-base. Em branco, a adesão da faixa herda o padrão e uma mensalidade fica ausente. Zero explícito é preservado. É necessária ao menos uma mensalidade por faixa no painel. A disponibilidade para o motor depende do atendimento regional e das mensalidades cadastradas. A lista de veículos e as regras de cálculo permanecem intactas.
+Os campos em reais usam vírgula decimal e conversão textual para inteiros em centavos. Na participação percentual, 7,55 corresponde a 755 pontos-base. Em branco, a adesão da faixa herda o padrão e uma mensalidade fica ausente. Zero explícito é preservado. É necessária ao menos uma mensalidade por faixa no painel. A disponibilidade para o motor depende do atendimento regional e das mensalidades cadastradas. A lista de veículos e as regras de cálculo permanecem intactas. Cada mensalidade exige um plano do mesmo tipo de veículo da categoria da faixa. A migration 006 também protege os vínculos existentes quando o tipo é alterado.
 
 Cada salvamento tem sua própria transação. Uma falha em qualquer filho desfaz a substituição e a alteração do registro pai. Criar tabela e cadastrar faixas são etapas separadas. Planeje a vigência para que uma tabela ainda sem faixas não substitua a tabela em uso. Salve antes de mudar de registro. Edições simultâneas do mesmo formulário podem sobrescrever alterações anteriores.
 
@@ -35,9 +35,9 @@ Auth e gravação do perfil são requisições distintas. Após a criação no A
 
 ## Emissão e concorrência
 
-O retrato e a proposta existentes continuam independentes do catálogo atual. A prévia já compara um SHA-256 que inclui o catálogo ao recalcular antes da emissão. A 003 verifica o veículo e a origem. Ainda é possível uma gravação administrativa entre a leitura final do catálogo e a gravação da cotação.
+O servidor lê o catálogo e a versão juntos por `catalogo_cotacao_versionado()`. Ao emitir, repete a leitura e o cálculo e confere a assinatura comercial da prévia. O banco exige a versão dessa releitura e a compara sob bloqueio compartilhado antes de confirmar a transação. As alterações nas 17 tabelas do catálogo atualizam a versão na própria transação. O rollback também desfaz esse avanço.
 
-**Proposta para uma evolução separada, ainda não aplicada.** Manter uma linha de revisão no esquema privado, atualizada por gatilhos de instrução em todas as relações que compõem o catálogo, inclusive escritas diretas e importações. Uma nova RPC de leitura deve obter revisão e catálogo na mesma instrução SQL e no mesmo snapshot. O servidor deve incluir a revisão na assinatura da prévia e enviar à emissão apenas a revisão da última leitura confiável. Dentro da transação de emissão, bloquear a linha de revisão com FOR SHARE até o commit e comparar o valor bloqueado com o recebido. Em caso de ausência ou diferença, recusar a emissão e pedir nova conferência. A transação de edição que atualizar a revisão aguarda as emissões já bloqueadas. Padronizar a ordem dos bloqueios com base e veículo e testar as duas ordens de commit com conexões independentes. Esse desenho preserva o contrato do motor.
+Se houver conflito, atualize os dados e confira novamente a cotação. Se a resposta se perder, consulte o histórico antes de repetir a emissão. A versão é global e pode mudar mesmo quando outra regional é editada. O controle protege a emissão, mas duas edições administrativas concorrentes do mesmo formulário ainda podem se sobrepor. Cotações e propostas anteriores conservam o retrato original. Consulte a [ordem dos bloqueios](kf-012.md#ordem-de-bloqueios-e-conflitos).
 
 ## Validações manuais no Supabase real
 
@@ -54,14 +54,15 @@ A equipe confirmou os resultados abaixo durante a revisão manual do painel.
 | Provisionamento e isolamento | A equipe provisionou o Vendedor Teste pelo painel. A nova carteira estava vazia e os registros de outros vendedores permaneceram isolados. O acesso direto à cotação de outro vendedor retornou HTTP 404. |
 | Desativação | Após a desativação do Vendedor Teste, o sistema bloqueou seu acesso. |
 
-Ao fim da validação manual, havia 3 perfis, dos quais 2 ativos, 2 negociações, 2 cotações e 1 proposta.
+As contagens ao fim daquela validação manual eram 3 perfis, 2 ativos, 2 negociações, 2 cotações e 1 proposta. São registros históricos da etapa administrativa.
 
 ## Verificações automatizadas locais
 
-- npm.cmd run test:all executa Vitest. Os testes administrativos usam perfis, registros e serviços fictícios. PGlite aplica as quatro migrations em memória e verifica permissões, edição, rollback, proteção de perfis e preservação do retrato e da proposta. A suíte de conferência preexistente usa o arquivo oficial local para P01 a P10, inclusive via RPC com a 004 presente.
+- `npm run test:all` registrou **358 testes Vitest aprovados**, incluindo P01–P10. Os testes administrativos usam dados fictícios e PGlite descartável para verificar permissões, edição, rollback, proteção de perfis e preservação do histórico.
+- `npm run test:concorrencia` passou separadamente em PostgreSQL 17.12 descartável. Duas conexões independentes verificaram a concorrência entre gravações administrativas e emissão, inclusive esperas, conflitos e rollback.
 - npm.cmd run test:admin e npm.cmd run test:proposta executam separadamente Next em desenvolvimento e Edge sem janela, com API simulada em loopback. O teste administrativo verifica a navegação, o envio de formulários, o provisionamento simulado, os redirecionamentos, a vigência, o tratamento de erro e a ausência de rolagem lateral em 320, 360 e 1280 px. Não execute os dois ao mesmo tempo ou junto com outro next dev ou a geração de tipos.
 - Complete a verificação com npm.cmd run lint, npx.cmd tsc --noEmit, npm.cmd run build e git diff --check. Os testes locais usam serviços simulados e não acessam o Supabase remoto.
 
-## Validações pendentes
+## Alcance da homologação
 
-Ainda é preciso testar a concorrência entre edição do catálogo e emissão com conexões PostgreSQL independentes, validar o acesso e os cookies no domínio HTTPS publicado e conferir o layout em dispositivos físicos.
+A [homologação manual em produção](implantacao.md#homologação-manual-em-produção) confirmou acesso por HTTPS e navegação em celular físico. A inspeção detalhada dos atributos dos cookies e a renovação de uma sessão real expirada ficaram fora desse roteiro.
