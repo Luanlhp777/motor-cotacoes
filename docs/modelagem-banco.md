@@ -137,7 +137,7 @@ A função confere o vendedor ativo, o papel, a titularidade da negociação e a
 | `fora_da_tabela` | Apenas a cotação com motivo e planos vazios | ID, número e token nulo |
 | `erro`, status ausente ou desconhecido | Operação rejeitada | Exceção SQL |
 
-Uma falha ao inserir a proposta desfaz também a cotação. A 003 impede duas emissões com o mesmo `pedido` na mesma negociação. Prévias independentes recebem pedidos distintos. Em caso de dúvida sobre a confirmação, consultar o histórico antes de gerar uma nova prévia. A tela pública de proposta fica para a próxima etapa.
+Uma falha ao inserir a proposta desfaz também a cotação. A 003 impede duas emissões com o mesmo `pedido` na mesma negociação. Prévias independentes recebem pedidos distintos. Em caso de dúvida sobre a confirmação, consultar o histórico antes de gerar uma nova prévia. A [proposta pública](proposta-publica.md) reutiliza a relação existente sem nova migration.
 
 ### Conteúdo do retrato e privacidade
 
@@ -163,7 +163,7 @@ As permissões SQL delimitam operações e as políticas RLS delimitam linhas. O
 
 O primeiro administrador deve ser provisionado por operação confiável após a criação da conta no [Supabase Auth](https://supabase.com/docs/guides/auth/managing-user-data). Não há senha local, promoção por metadados do usuário ou criação automática de administrador. Desativar o perfil preserva o histórico. A FK restringe a remoção do usuário vinculado. A criação das contas e a gestão de sessões ficam para a etapa de autenticação.
 
-A proposta utiliza UUID v4 aleatório gerado no banco. O link é uma credencial de posse. A futura rota pública deve consultar o token exato pelo servidor, rejeitar token inexistente ou revogado e aplicar a validade da proposta. Recomenda-se encerrar o acesso após a validade, decisão ainda sujeita à revisão de produto. Evitar tokens em logs. Não existe política anônima nem função pública de consulta. A `service_role` não pode inserir diretamente em `cotacoes` ou `propostas`. A única atualização direta permitida nessas tabelas é a data de revogação da proposta.
+A proposta utiliza UUID v4 aleatório gerado no banco. O link é uma credencial de posse. A rota `/proposta/[token]` consulta o token exato pelo servidor, rejeita propostas inexistentes ou revogadas e permite acesso até o fim do último dia de validade em Brasília. Evitar tokens em logs. Não existe política anônima nem função pública de consulta no banco. A `service_role` não pode inserir diretamente em `cotacoes` ou `propostas`. A única atualização direta permitida nessas tabelas é a data de revogação da proposta.
 
 ## Verificação local
 

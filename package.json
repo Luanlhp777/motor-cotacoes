@@ -10,6 +10,7 @@
     "test": "vitest run tests/unitarios",
     "test:conferencia": "vitest run tests/conferencia",
     "test:all": "vitest run",
+    "test:proposta": "node tests/navegador/proposta.mjs",
     "test:importacao": "vitest run tests/importacao",
     "importar:catalogo": "node --env-file-if-exists=.env.importacao.local --import tsx scripts/importar-catalogo.ts"
   },
@@ -30,6 +31,7 @@
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
+    "playwright-core": "^1.66.0",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.16",
     "typescript": "^5",

@@ -4,6 +4,15 @@ import { configuracaoSupabase } from "./lib/supabase/config";
 import { opcoesCookiesSessao } from "./lib/supabase/cookies";
 
 export async function proxy(request: NextRequest) {
+  if ((request.method === "GET" || request.method === "HEAD") &&
+    /^\/proposta\/[^/]+\/?$/.test(request.nextUrl.pathname)) {
+    const resposta = NextResponse.next();
+    resposta.headers.set("Cache-Control", "private, no-store, max-age=0");
+    resposta.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive, nosnippet");
+    resposta.headers.set("Referrer-Policy", "no-referrer");
+    resposta.headers.set("Content-Security-Policy", "frame-ancestors 'none'; base-uri 'none'");
+    return resposta;
+  }
   const pendentes: Parameters<SetAllCookies>[0] = [];
   const protecao = new Headers();
   const { url, chave } = configuracaoSupabase();
@@ -33,5 +42,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
+  matcher: ["/proposta/:token", "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
 };

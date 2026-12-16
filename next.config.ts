@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // O caminho da proposta contém uma credencial de acesso por posse.
+  logging: { incomingRequests: { ignore: [/\/proposta\//] } },
   turbopack: {
     rules: {
       "*.css": {

@@ -27,7 +27,7 @@ Cada prévia recebe um UUID de pedido e uma versão SHA-256 sobre pedido, negoci
 
 | Resultado | Efeito |
 | --- | --- |
-| `ok` | Cotação numerada e proposta com token na mesma transação. Uma falha na proposta reverte as duas gravações. O token fica fora da interface. |
+| `ok` | Cotação numerada e proposta com token na mesma transação. Uma falha na proposta reverte as duas gravações. A ação de emissão retorna somente o ID da cotação para o redirecionamento. |
 | `fora_da_tabela` | Cotação numerada com motivo, sem planos nem proposta. |
 | `erro` | Mensagem de validação, sem emissão. |
 
@@ -35,7 +35,7 @@ A interface impede reenvio enquanto processa a solicitação. O índice único p
 
 ## Histórico e validação
 
-`/cotacoes` projeta os campos da lista diretamente do JSONB com paginação de 20 registros. `/cotacoes/[id]` apresenta o retrato imutável, incluindo nomes, WhatsApp comercial, veículo, planos, serviços e valores da época. A sessão e a carteira são verificadas nas duas páginas. Cadastros ou tabelas atuais não alimentam o conteúdo histórico. Não há página pública nesta etapa.
+`/cotacoes` projeta os campos da lista diretamente do JSONB com paginação de 20 registros. `/cotacoes/[id]` apresenta o retrato imutável, incluindo nomes, WhatsApp comercial, veículo, planos, serviços e valores da época. A sessão e a carteira são verificadas nas duas páginas. Cadastros ou tabelas atuais não alimentam o conteúdo histórico. A etapa de [proposta pública](proposta-publica.md) acrescenta ao detalhe as ações de abrir, copiar e compartilhar links válidos.
 
 Em ambiente local, executar `npm.cmd run test:all`, `npm.cmd run lint`, `npx.cmd tsc --noEmit` e `npm.cmd run build`. A conferência requer os arquivos de referência locais. O teste de integração monta as migrations em PGlite descartável e usa o arquivo oficial somente para a carga em memória e os casos P01 a P10. A suíte SQL usa registros fictícios e simula falha no segundo insert. Os testes das ações usam clientes simulados e valores de teste sem credenciais reais.
 
