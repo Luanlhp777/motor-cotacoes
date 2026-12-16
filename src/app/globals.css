@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./comercial/estilos.css";
+@import "./cotacoes/estilos.css";
 
 body {
   color: #102242;

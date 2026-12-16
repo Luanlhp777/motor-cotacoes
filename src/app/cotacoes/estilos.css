@@ -1,0 +1,43 @@
+.comercial {
+  .ajustes, .confirmar, .condicoes, .ficha {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 18px;
+  }
+  .ajustes { align-items: end; }
+  .ajustes > label { flex: 1 1 170px; }
+  .ajustes .opcao { min-height: 46px; }
+  .secao:is(.ajustes,.ficha,.confirmar) > * { margin: 0; }
+  .ficha { background: #123775; color: white; }
+  .ficha p, .ficha small { color: #dbeaff; }
+  .ficha small, .ficha strong { display: block; }
+  .ficha strong, .ficha h2 { font-size: 18px; margin: 4px 0; }
+  .aviso, .fora { padding: 18px; border-radius: 12px; background: #fff5de; color: #784007; margin-bottom: 18px; }
+  .condicoes { margin: 22px 0; font-size: 14px; color: var(--suave); }
+  .condicoes strong { color: #102242; }
+  .comparacao { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit,minmax(min(100%,360px),1fr)); margin-bottom: 18px; }
+  .plano { margin: 0; }
+  .plano[data-escolhido=true] { border-color: var(--azul); box-shadow: 0 0 0 1px var(--azul); }
+  .plano h3 { font-weight: 700; border-top: 1px solid var(--linha); padding-top: 16px; }
+  .preco { background: #eef5ff; padding: 14px 18px; border-radius: 12px; }
+  .preco strong { font-size: 28px; color: #134fcb; letter-spacing: -.04em; }
+  .preco p, .plano li { font-size: 14px; }
+  .plano li { padding: 5px 0 5px 20px; position: relative; }
+  .plano li::before { position: absolute; left: 0; content: "✓"; color: #007655; }
+  .valores div { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+  .valores dd { font-weight: 600; text-align: right; }
+  .opcao { display: flex; gap: 9px; align-items: center; cursor: pointer; font-weight: 500; }
+  .opcao b { margin-left: auto; white-space: nowrap; }
+  .opcao input { width: 18px; height: 18px; flex: none; margin: 0; accent-color: var(--azul); }
+  .confirmar { position: sticky; bottom: 8px; box-shadow: 0 4px 28px #1237751a; padding: 16px 22px; }
+  .confirmar div { flex: 1 1 250px; }
+  .confirmar .link { font-size: 13px; }
+  @media (max-width: 650px) {
+    .confirmar { position: static; }
+    .confirmar .botao, .ajustes .botao { width: 100%; }
+    .condicoes { gap: 8px; }
+    .ficha { display: grid; }
+  }
+}

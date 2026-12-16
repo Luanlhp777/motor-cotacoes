@@ -9,6 +9,7 @@ const caminhos = {
   inicio: "M3 10 12 3l9 7v11h-6v-7H9v7H3Z",
   lista: "M4 6h2m4 0h10M4 12h2m4 0h10M4 18h2m4 0h10",
   funil: "M3 4h18v4l-7 7v5l-4 2v-7L3 8Z",
+  cotacoes: "M5 3h10l4 4v14H5ZM14 3v5h5M9 12h6M9 16h4",
   nova: "M12 5v14M5 12h14",
   seta: "m9 6 6 6-6 6",
   pessoa: "M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0Zm-12 13a8 7 0 0 1 16 0",
@@ -28,6 +29,7 @@ export function Icone({ nome }: { nome: keyof typeof caminhos }) {
 const links = [
   ["inicio", "/", "Início"], ["lista", "/negociacoes", "Negociações"],
   ["nova", "/negociacoes/nova", "Nova negociação"], ["funil", "/funil", "Funil"],
+  ["cotacoes", "/cotacoes", "Cotações"],
 ] as const;
 
 export function Painel({ perfil, atual, children }: {

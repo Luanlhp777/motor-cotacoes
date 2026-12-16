@@ -110,13 +110,26 @@ JSONB preserva o conteúdo lógico, sem garantir formatação ou ordem de chaves
 
 ## Emissão e histórico imutável
 
-O servidor confiável autentica o solicitante, verifica o vínculo com a negociação, carrega o veículo e o catálogo consistente e executa o motor TypeScript. Deve obter o identificador do vendedor da sessão validada e enviar exclusivamente o resultado do motor, sem mesclar dados do formulário. A credencial privilegiada ignora RLS e só pode existir no servidor.
+A [migration 003](../supabase/migrations/003_catalogo_emissao.sql) foi aplicada manualmente pelo SQL Editor do Supabase. Ela acrescenta a leitura autenticada do catálogo, a conferência do veículo durante a transação e um índice único por negociação e pedido. A assinatura e as permissões de `public.emitir_cotacao` permanecem as da migration 001.
+
+### Validação manual da emissão no Supabase
+
+O responsável pelo projeto conferiu as permissões de `public.catalogo_cotacao` e `public.emitir_cotacao`, os gatilhos e o índice único `cotacoes_por_pedido`. Também confirmou a persistência e o histórico das duas emissões da [validação do cotador](cotador.md#validação-manual-no-supabase-real).
+
+| Cotação | Resultado conferido no ambiente real |
+| --- | --- |
+| nº 1 | Plano Principal com mensalidade final de R$ 350,15, adesão de R$ 149,90 e proposta vinculada. O retrato permaneceu inalterado quando a FIPE do cadastro passou temporariamente para R$ 79.000,00. O valor original foi restaurado. |
+| nº 2 | FIPE fictícia de R$ 1.000.000,00, status `fora_da_tabela`, motivo `acima_do_teto`, lista de planos vazia e nenhuma proposta vinculada. |
+
+Os testes automatizados de rollback, repetição de pedido e isolamento de carteiras foram executados em PGlite. Permanecem pendentes a concorrência com conexões independentes, o isolamento entre vendedores no ambiente real e a validação em HTTPS.
+
+O servidor autentica o vendedor, verifica o vínculo com a negociação, carrega o veículo e o catálogo consistente e executa o motor TypeScript. Ao resultado calculado acrescenta o identificador do pedido, o nome da categoria e os dados para conferência da origem. O servidor não aceita preços de mensalidade ou retratos prontos do formulário. A credencial privilegiada ignora RLS e só pode existir no servidor.
 
 ### Chamada transacional
 
 Usar `public.emitir_cotacao(p_negociacao_id uuid, p_vendedor_id uuid, p_resultado jsonb)`. A função retorna uma linha com `cotacao_id`, `numero` e `token_proposta`. Somente `service_role` entre os papéis da aplicação possui `EXECUTE`. A função usa `SECURITY DEFINER`, caminho de busca vazio e objetos qualificados. A migration revoga os privilégios de execução de `PUBLIC`, `anon` e `authenticated` na mesma transação de criação, conforme as [orientações sobre permissões de funções do Supabase](https://supabase.com/docs/guides/database/functions).
 
-A função confere o vendedor ativo, o papel, a titularidade da negociação e a base do resultado. Mantém bloqueios de leitura compartilhados na negociação, no cliente e no perfil até o fim da transação. Ela não recalcula o preço, não verifica a sessão do navegador e não substitui a validação do veículo pelo servidor.
+A função confere o vendedor ativo, o papel, a titularidade da negociação e a base do resultado. Mantém bloqueios de leitura compartilhados na negociação, no cliente e no perfil até o fim da transação. Na 003, o gatilho `conferir_veiculo` também bloqueia o veículo e a base, compara o veículo com o resultado e verifica os vínculos e os dados comerciais enviados em `_origem`. Remove esse campo auxiliar e preserva o nome da base. Autenticação e cálculo continuam no servidor.
 
 | Resultado | Gravação | Retorno |
 |---|---|---|
@@ -124,7 +137,7 @@ A função confere o vendedor ativo, o papel, a titularidade da negociação e a
 | `fora_da_tabela` | Apenas a cotação com motivo e planos vazios | ID, número e token nulo |
 | `erro`, status ausente ou desconhecido | Operação rejeitada | Exceção SQL |
 
-Uma falha ao inserir a proposta desfaz também a cotação. O servidor deve aguardar a confirmação da transação para compartilhar o link, montado com a origem pública configurada e o token retornado. Cada chamada bem-sucedida é uma nova emissão. A função não deduplica repetições após falhas de comunicação.
+Uma falha ao inserir a proposta desfaz também a cotação. A 003 impede duas emissões com o mesmo `pedido` na mesma negociação. Prévias independentes recebem pedidos distintos. Em caso de dúvida sobre a confirmação, consultar o histórico antes de gerar uma nova prévia. A tela pública de proposta fica para a próxima etapa.
 
 ### Conteúdo do retrato e privacidade
 
@@ -160,4 +173,4 @@ Executar [emissao.sql](../supabase/tests/emissao.sql) como proprietário, apenas
 
 ## Limites desta etapa
 
-A migration inicial pressupõe ambiente Supabase com `auth.users`, `auth.uid()`, papéis padrão e permissão para habilitar `btree_gist`. Não provisiona usuários, etapas ou dados de catálogo. O importador cria as etapas e o catálogo. A validação manual comercial com a sessão de vendedor não incluiu emissão de cotações ou propostas.
+A migration inicial pressupõe ambiente Supabase com `auth.users`, `auth.uid()`, papéis padrão e permissão para habilitar `btree_gist`. Não provisiona usuários, etapas ou dados de catálogo. O importador cria as etapas e o catálogo. A validação manual da emissão ocorreu na etapa do cotador, após a aplicação da migration 003.

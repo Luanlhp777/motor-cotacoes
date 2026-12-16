@@ -79,7 +79,7 @@ declare
   vendedor uuid := '10000000-0000-4000-8000-000000000001';
   resultado jsonb := '{
     "data":"2026-01-01","valida_ate":"2026-01-08","base":"teste","status":"ok",
-    "veiculo":{"tipo":"carro","marca":"Marca","modelo":"Modelo","valor_fipe_centavos":100},
+    "veiculo":{"placa":"ABC1234","tipo":"carro","marca":"Marca","modelo":"Modelo","valor_fipe_centavos":100},
     "regional":"r","nome_regional":"R","tabela":"t","nome_tabela":"T","categoria":"c",
     "faixa":[0,100],"participacao":{"tipo":"fixa","bps":null,"valor_centavos":10},
     "cobra_rastreador":false,"adesao_original_centavos":0,"adesao_final_centavos":0,

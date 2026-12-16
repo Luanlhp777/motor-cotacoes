@@ -13,7 +13,11 @@ export default async function Detalhes({ params }: PageProps<"/negociacoes/[id]"
   return <Painel atual="lista" perfil={ctx.vendedor}>
     <div className="estreito">
       <Link className="link" href="/negociacoes">← Negociações</Link>
-      <h1>{n.cliente.nome}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1>{n.cliente.nome}</h1>
+        <Link className="botao" href={"/negociacoes/" + id + "/cotar"}>Cotar</Link>
+      </div>
+      <Link className="link" href={"/cotacoes?negociacao=" + id}>Ver cotações desta negociação →</Link>
       <p className="subtitulo">Criada em {new Date(n.criada_em).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} · {ctx.vendedor.nome}</p>
       <section className="caixa secao">
         <div className="flex flex-wrap items-center justify-between gap-2"><h2>Etapa atual</h2>{etapa && <Selo etapa={etapa}/>}</div>
