@@ -39,7 +39,7 @@ beforeAll(async () => {
     create function auth.uid() returns uuid language sql stable as $$select current_setting('test.uid',true)::uuid$$;
   `);
   for (const arquivo of ["001_schema_inicial", "002_criar_negociacao", "003_catalogo_emissao",
-    "004_administracao", "005_integridade_comercial"]) {
+    "004_administracao", "005_integridade_comercial", "006_datas_e_planos"]) {
     await db.exec(ler("supabase/migrations/" + arquivo + ".sql"));
   }
   try { await importarCatalogo(db, original); } catch { throw new Error("Falha na preparação do catálogo local."); }
@@ -83,7 +83,9 @@ test("permissões, falha ao criar proposta, rollback, emissão com e sem preço 
 });
 
 test("emissão do motor confere a origem e congela valores e serviços no histórico", async () => {
-  await db.exec("begin");
+  await db.exec(`begin; reset role;
+    insert into categorias values ('c','Sintética','carro',9999);
+    insert into planos values ('simples','Simples',null,'carro',1),('completo','Completo',null,'carro',2)`);
   try {
     await usuario(vendedor);
     const perfil = (await db.query<{base_id:string; nome:string}>(`

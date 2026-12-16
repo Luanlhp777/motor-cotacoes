@@ -13,11 +13,13 @@ const dados = {
   bases:[{id:"b",nome:"Loja",publico:"externo",bases_regionais:[{regional_id:"r"}]}],
   servicos:[{id:"s",nome:"Serviço exemplo",tipo:"Benefício",descricao:"Descrição"}],
   adicionais:[{id:"a",nome:"Extra",preco_centavos:500}],
-  planos:[{id:"p",nome:"Plano teste",tipo_veiculo:"carro",ordem:1,planos_regionais:[{regional_id:"r"}]}],
+  planos:[{id:"p",nome:"Plano teste",tipo_veiculo:"carro",ordem:1,planos_regionais:[{regional_id:"r"}]},
+    {id:"pm",nome:"Plano moto",tipo_veiculo:"moto",ordem:2,planos_regionais:[]}],
   planos_servicos:[{servico_id:"s",ordem:0,detalhe:"Incluso"}],
   planos_adicionais:[{adicional_id:"a",ordem:0,preco_centavos:450}],
   tabelas:[tabela,{...tabela,id:"antiga",nome:"Anterior",vigente_de:"2024-01-01"}],
-  listas_de_veiculos:[{id:"l"}],categorias:[{id:"c",nome:"Categoria teste"}],
+  listas_de_veiculos:[{id:"l"}],categorias:[{id:"c",nome:"Categoria teste",tipo_veiculo:"carro"},
+    {id:"cm",nome:"Motos",tipo_veiculo:"moto"}],
   faixas:[{id:faixa,tabela_id:"t",categoria_id:"c",fipe_de_centavos:0,fipe_ate_centavos:1200000,
     participacao_tipo:"percentual",participacao_bps:777,cobra_rastreador:true,mensalidades:[{plano_id:"p",valor_centavos:12345}]}],
   negociacoes:[],etapas_funil:[{id:"novo_lead",nome:"Novo lead",ordem:1,desfecho:null}],cotacoes:[],
@@ -108,6 +110,13 @@ async function executar(){
       assert.equal(gravacoes.at(-1).p_dados.adicionais[0].preco_centavos,450);
     }
     if (modulo==="tabelas") {
+      const categoria = page.locator("#faixa select[name=categoria]");
+      assert.equal(await page.locator('#faixa input[name="mensal:pm"]').count(),0);
+      await categoria.selectOption("cm");
+      await page.locator('#faixa input[name="mensal:pm"]').waitFor();
+      assert.equal(await page.locator('#faixa input[name="mensal:p"]').count(),0);
+      await categoria.selectOption("c");
+      await page.locator('#faixa input[name="mensal:p"]').waitFor();
       const campo = page.locator("#faixa input[name=participacao]");
       await campo.fill("1,555");
       await page.locator("#faixa button").click();

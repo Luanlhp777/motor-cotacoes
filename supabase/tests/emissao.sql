@@ -6,6 +6,8 @@ insert into auth.users (id) values
   ('10000000-0000-4000-8000-000000000001'),
   ('10000000-0000-4000-8000-000000000002');
 insert into public.bases (id,nome,publico) values ('teste','Teste','interno');
+insert into public.categorias values ('c','Categoria teste','carro',9999);
+insert into public.planos values ('p','Plano teste',null,'carro',1);
 insert into public.perfis (id,nome,base_id,whatsapp) values
   ('10000000-0000-4000-8000-000000000001','Vendedor A','teste','+5511999990001'),
   ('10000000-0000-4000-8000-000000000002','Vendedor B','teste','+5511999990002');

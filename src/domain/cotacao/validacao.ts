@@ -9,8 +9,8 @@ export function inteiro(valor: number): boolean {
   return Number.isSafeInteger(valor) && valor >= 0;
 }
 
-function dataValida(data: string): boolean {
-  if (typeof data !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(data)) return false;
+export function dataValida(data: string): boolean {
+  if (typeof data !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(data) || data.startsWith("0000")) return false;
   const dia = new Date(data + "T00:00:00Z");
   return Number.isFinite(dia.getTime()) && dia.toISOString().slice(0, 10) === data;
 }

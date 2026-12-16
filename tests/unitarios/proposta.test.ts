@@ -16,6 +16,7 @@ const id = crypto.randomUUID();
 const vendedor = crypto.randomUUID();
 const hoje = "2026-12-21";
 const cotacao = {
+  emitida_em:"2026-12-14T15:00:00Z",
   status:"ok", estado:"ok", validade:hoje, valida_ate:hoje, data:"2026-12-14", numero:32,
   cliente:"Exemplo", vendedor:"Consultora", whatsapp:"+5511990000000", marca:"Acme", modelo:"X",
   ano:2021, uf:"SP", fipe:7050100, participacao:345000, bps:null, rastreador:false,
@@ -28,7 +29,7 @@ const cotacao = {
 };
 const proposta = { token, status:"ok", revogada_em:null, cotacao };
 const ctx = {db,vendedor:{id:vendedor,papel:"vendedor",ativo:true}} as unknown as Parameters<typeof linkParaVendedor>[0];
-const retrato = {status:"ok",cotado_por:vendedor,valida_ate:hoje} as Retrato;
+const retrato = {status:"ok",cotado_por:vendedor,valida_ate:hoje,data:cotacao.data,emitida_em:cotacao.emitida_em} as Retrato;
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -90,6 +91,20 @@ test.each([null, {...proposta, revogada_em:hoje}, {...proposta,status:"revogada"
 ])("ausência, revogação ou dados inconsistentes não retornam dados comerciais (%#)", async data => {
   db.maybeSingle.mockResolvedValue({data});
   expect(await buscarProposta(token)).toBeNull();
+});
+
+test.each([
+  ["2026-12-22","2026-12-29","2026-12-22T14:00:00Z"],
+  ["2026-12-14",hoje,"2026-12-14T02:59:59Z"],
+  ["2026-12-14","2026-12-22",cotacao.emitida_em],
+  ["2026-12-14","2026-12-32",cotacao.emitida_em],
+  ["2026-02-29","2026-03-08",cotacao.emitida_em],
+  ["2026-12-14",hoje,"invalida"],
+])("bloqueia data, emissão ou validade inconsistente (%#)",async (data,validade,emitida_em)=>{
+  const datas = {data,emitida_em,valida_ate:validade};
+  db.maybeSingle.mockResolvedValue({data:{...proposta,cotacao:{...cotacao,...datas,validade}}});
+  expect(await buscarProposta(token)).toBeNull();
+  expect(await linkParaVendedor(ctx,id,{...retrato,...datas})).toBeNull();
 });
 
 test("falha do servidor mantém resposta pública genérica", async () => {

@@ -53,7 +53,7 @@ export async function consultar(modulo: Modulo, id: string, regional: string) {
       linhas<Plano>(modulo==="planos" || precos,"planos","id,nome,descricao,ordem,tipo_veiculo,planos_regionais(regional_id)"),
       linhas<Tabela>(precos,"tabelas","id,nome,regional_id,lista_id,vigente_de,vigente_ate,adesao_padrao_centavos"),
       linhas<{id:string}>(precos,"listas_de_veiculos","id"),
-      linhas<Item>(precos,"categorias","id,nome"),
+    linhas<Item & {tipo_veiculo:string}>(precos,"categorias","id,nome,tipo_veiculo"),
       linhas<Faixa>(precos,"faixas","id,tabela_id,categoria_id,fipe_de_centavos,fipe_ate_centavos,adesao_centavos,participacao_tipo,participacao_centavos,participacao_bps,cobra_rastreador,mensalidades(plano_id,valor_centavos)"),
       linhas<Usuario>(modulo==="usuarios","perfis","id,nome,papel,ativo,whatsapp,base_id"),
       linhas<ServicoPlano>(composicao,"planos_servicos","servico_id,ordem,detalhe","ordem",{plano_id:id,regional_id:regional}),

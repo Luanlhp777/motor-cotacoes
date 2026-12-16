@@ -22,7 +22,7 @@ export async function gravarCotacao(negociacao: string, vendedor: string, result
   const { data, error } = await db.rpc("emitir_cotacao", {
     p_negociacao_id: negociacao, p_vendedor_id: vendedor, p_resultado: resultado,
   }).single<{ cotacao_id: string }>();
-  if (error?.code === "P3001") return { erro: "Os dados mudaram durante a emissão. Recalcule e confira antes de emitir." };
+  if (error?.code === "P3001" || error?.code === "P3002") return { erro: "Os dados mudaram durante a emissão. Recalcule e confira antes de emitir." };
   if (error?.code === "23505") return { erro: "Possível emissão repetida. Consulte o histórico antes de continuar." };
   if (error || !data?.cotacao_id) return { erro: "Emissão não confirmada. Confira o histórico antes de tentar novamente." };
   return { id: data.cotacao_id };

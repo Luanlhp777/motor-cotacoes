@@ -1,5 +1,6 @@
+import { EditarFaixa } from "./editar-faixa";
 import Link from "next/link";
-import type { Dados, Faixa } from "../../admin/consulta";
+import type { Dados } from "../../admin/consulta";
 import { reais } from "../../comercial/dados";
 import { Dinheiro, Nome, opcoes } from "./campos";
 import { Formulario } from "./formulario";
@@ -13,32 +14,6 @@ export function filtros(d:Dados,regional:string,categoria:string,data:string) {
     .sort((a,b)=>b.vigente_de.localeCompare(a.vigente_de));
   return vigentes.filter((t,i)=> (!data || i===vigentes.findIndex(x=>x.regional_id===t.regional_id))
     && (!categoria || d.faixas.some(f=>f.tabela_id===t.id && f.categoria_id===categoria)));
-}
-
-function EditarFaixa({d,t,f,categoria}:{d:Dados;t:Tabela;f?:Faixa;categoria:string}) {
-  return <Formulario modulo="faixas" id={f?.id}>
-    <input type="hidden" name="tabela" value={t.id}/>
-    <label>Categoria<select name="categoria" defaultValue={f?.categoria_id ?? categoria} required>
-      <option value="">Selecione</option>{opcoes(d.categorias)}
-    </select></label>
-    <div className="pares">
-      <Dinheiro nome="de" titulo="FIPE de (R$)" valor={f?.fipe_de_centavos}/>
-      <Dinheiro nome="ate" titulo="FIPE até (R$)" valor={f?.fipe_ate_centavos}/>
-      <label>Participação<select name="participacao_tipo" defaultValue={f?.participacao_tipo}>
-        <option value="fixa">Fixa em reais</option><option value="percentual">Percentual da FIPE</option>
-      </select></label>
-      <Dinheiro nome="participacao" titulo="Participação (R$ ou %)" valor={f?.participacao_centavos ?? f?.participacao_bps}/>
-      <Dinheiro nome="adesao" titulo="Adesão específica (R$)" valor={f?.adesao_centavos} opcional/>
-      <label><input type="checkbox" name="rastreador" defaultChecked={f?.cobra_rastreador}/>Exigir rastreador</label>
-    </div>
-    <p>Adesão em branco usa o padrão. Para percentuais, digite 7,50 para representar 7,5%.</p>
-    <h3>Mensalidades em reais</h3>
-    <p>Deixe em branco para retirar a mensalidade da faixa. Zero é um valor explícito.</p>
-    <div className="pares">{d.planos.map(p=><div key={p.id}>
-      <input type="hidden" name="planos" value={p.id}/>
-      <Dinheiro nome={"mensal:"+p.id} titulo={p.nome} opcional valor={f?.mensalidades.find(m=>m.plano_id===p.id)?.valor_centavos}/>
-    </div>)}</div>
-  </Formulario>;
 }
 
 export function Precos({d,t,faixa,categoria,url}:{d:Dados;t?:Tabela;faixa:string;categoria:string;url:string}) {
@@ -70,7 +45,7 @@ export function Precos({d,t,faixa,categoria,url}:{d:Dados;t?:Tabela;faixa:string
       </Link>)}</div>
       {faixa && <section id="faixa" key={faixa}>
         <h2>{atual ? "Editar faixa" : "Nova faixa"}</h2>
-        {atual || faixa==="nova" ? <EditarFaixa d={d} t={t} f={atual} categoria={categoria}/> : <p>Faixa indisponível.</p>}
+        {atual || faixa==="nova" ? <EditarFaixa categorias={d.categorias} planos={d.planos} tabela={t.id} f={atual} categoria={categoria}/> : <p>Faixa indisponível.</p>}
       </section>}
     </section>}
   </>;

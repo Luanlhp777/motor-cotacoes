@@ -16,17 +16,18 @@ const faixa = {tabela_id:"t",categoria_id:"c",fipe_de_centavos:0,fipe_ate_centav
 const composicao = {id:"p",regional_id:"r",atende:true,servicos:[{servico_id:"s",ordem:0,detalhe:"Detalhe"}],
   adicionais:[{adicional_id:"a",ordem:0,preco_centavos:250}]};
 
-beforeAll(async()=>{
-  await db.exec(`
+async function prepararAte005(banco:PGlite) {
+  await banco.exec(`
     create role anon; create role authenticated; create role service_role bypassrls;
     create schema auth; grant usage on schema auth to authenticated;
     create table auth.users(id uuid primary key);
     create function auth.uid() returns uuid language sql stable as $$select current_setting('test.uid',true)::uuid$$;
   `);
-  for (const nome of ["001_schema_inicial","002_criar_negociacao","003_catalogo_emissao","004_administracao"]) {
-    await db.exec(readFileSync("supabase/migrations/"+nome+".sql","utf8"));
+  for (const nome of ["001_schema_inicial","002_criar_negociacao","003_catalogo_emissao","004_administracao",
+    "005_integridade_comercial"]) {
+    await banco.exec(readFileSync("supabase/migrations/"+nome+".sql","utf8"));
   }
-  await db.exec(`
+  await banco.exec(`
     insert into regionais values ('r','Região'),('x','Outra');
     insert into regionais_ufs values ('SP','x');
     insert into bases values ('b','Base','interno');
@@ -35,12 +36,19 @@ beforeAll(async()=>{
       ('${vendedor}','Vendas','vendedor','b',true,'+5511990000000');
     insert into etapas_funil values ('novo_lead','Novo',1,null);
     insert into categorias values ('c','Leves','carro',1);
+    insert into categorias values ('cm','Motos','moto',2);
+    insert into planos values ('pm','Moto',null,'moto',2);
     insert into listas_de_veiculos values ('l');
     insert into planos values ('p','Plano',null,'carro',0);
     insert into adicionais values ('a','Extra',100);
     insert into servicos values ('s','Serviço','Cobertura',null);
     insert into tabelas values ('t','Tabela','r','l','2020-01-01',null,990);
   `);
+}
+const migracao006 = readFileSync("supabase/migrations/006_datas_e_planos.sql","utf8");
+beforeAll(async()=>{
+  await prepararAte005(db);
+  await db.exec(migracao006);
 },60000);
 beforeEach(async()=>{
   await db.exec("begin; set role authenticated");
@@ -140,6 +148,73 @@ test("impede remover o último administrador mesmo em manutenção",async()=>{
   await db.exec("reset role");
   await expect(db.exec("update perfis set ativo=false where papel='administrador'")).rejects.toMatchObject({code:"42501"});
 });
+test("RPC rejeita mensalidade incompatível e desfaz a faixa",async()=>{
+  await db.exec("savepoint tentativa");
+  await expect(salvar("faixas",{...faixa,mensalidades:[{plano_id:"pm",valor_centavos:0}]}))
+    .rejects.toMatchObject({code:"P3002"});
+  await db.exec("rollback to tentativa");
+  expect(await ler("select id from faixas")).toEqual([]);
+});
+
+test.each([
+  "update categorias set tipo_veiculo='moto' where id='c'",
+  "update planos set tipo_veiculo='moto' where id='p'",
+  "update mensalidades set plano_id='pm'",
+  "update faixas set categoria_id='cm'; set constraints all immediate",
+])("bloqueia mudança direta incompatível em %s",async sql=>{
+  await salvar("faixas",faixa);
+  await expect(db.exec(sql)).rejects.toMatchObject({code:"P3002"});
+});
+
+test("RPC aceita troca conjunta de categoria e plano e protege o novo vínculo",async()=>{
+  const id = await salvar("faixas",faixa);
+  await salvar("faixas",{...faixa,id,categoria_id:"cm",mensalidades:[{plano_id:"pm",valor_centavos:123}]});
+  await db.exec("set constraints all immediate");
+  expect(await ler("select categoria_id,plano_id from faixas join mensalidades on faixa_id=id"))
+    .toEqual([{categoria_id:"cm",plano_id:"pm"}]);
+  await expect(salvar("planos",{id:"pm",nome:"Moto",tipo_veiculo:"carro",ordem:1}))
+    .rejects.toMatchObject({code:"P3002"});
+});
+
+test("CHECK temporal permanece NOT VALID sem relógio e o gatilho é privado e invoker",async()=>{
+  await db.exec("reset role");
+  expect(await ler(`select convalidated, pg_get_constraintdef(oid) not like '%clock_timestamp%' as sem_relogio
+    from pg_constraint where conrelid='public.cotacoes'::regclass and conname='cotacoes_data_comercial'`))
+    .toEqual([{convalidated:false,sem_relogio:true}]);
+  expect(await ler(`select prosecdef, proconfig, has_function_privilege('anon',oid,'execute') as anon,
+    has_function_privilege('authenticated',oid,'execute') as autenticado,
+    has_function_privilege('service_role',oid,'execute') as servico
+    from pg_proc where oid='cotacao_privado.conferir_data_cotacao()'::regprocedure`))
+    .toEqual([{prosecdef:false,proconfig:['search_path=""'],anon:false,autenticado:false,servico:false}]);
+});
+
+test.each(["ok","fora_da_tabela"])("gatilho e CHECK temporais independentes para %s",async status=>{
+  await entrar(vendedor);
+  const veiculo = {tipo:"carro",placa:"ABC1234",marca:"Teste",modelo:"Teste",ano_modelo:2020,uf:"SP",valor_fipe_centavos:500};
+  const {rows:[n]} = await db.query<{id:string}>("select criar_negociacao(null,null,$1,$2) id",[
+    JSON.stringify({nome:"Cliente",celular:"11912345678",email:"a@example.test"}),JSON.stringify(veiculo)]);
+  const retrato = {status,veiculo,base:"b",regional:"r",nome_regional:"R",tabela:"t",nome_tabela:"T",categoria:"c",
+    ...(status==="ok" ? {planos:[{plano:"p",mensalidade_final_centavos:100}],faixa:[0,10000],
+      participacao:{tipo:"fixa",valor_centavos:10},cobra_rastreador:false,adesao_original_centavos:0,adesao_final_centavos:0}
+      : {planos:[],motivo:"sem_faixa",teto_centavos:null,cobre_desde:null})};
+  // Só o proprietário do banco descartável pode fornecer explicitamente emitida_em.
+  await db.exec("reset role; set local time zone 'Pacific/Kiritimati'");
+  const inserir = (dia:string,instante:string)=>db.query(`
+    insert into cotacoes(negociacao_id,vendedor_id,status,retrato,data,emitida_em)
+    values ($1,$2,$3,$4::jsonb || jsonb_build_object('data',$5::date,'valida_ate',$5::date+7),$5::date,$6)
+    returning valida_ate::text`,[n.id,vendedor,status,JSON.stringify(retrato),dia,instante]);
+  // A data futura é coerente com a emissão simulada. Só o gatilho pode rejeitá-la.
+  await db.exec("savepoint futuro");
+  await expect(inserir("9998-01-01","9998-01-01T12:00:00Z")).rejects.toMatchObject({
+    code:"23514",message:"A data da cotação não pode ser futura."});
+  await db.exec("rollback to futuro");
+  // A mesma data histórica passa na virada do dia em Brasília, mas não um instante antes.
+  await expect(inserir("2024-02-29","2024-02-29T02:59:59.999Z")).rejects.toMatchObject({
+    code:"23514",constraint:"cotacoes_data_comercial"});
+  await db.exec("rollback to futuro");
+  expect((await inserir("2024-02-29","2024-02-29T03:00:00Z")).rows).toEqual([{valida_ate:"2024-03-07"}]);
+});
+
 test("histórico e proposta sobrevivem a alterações de perfil e mensalidade",async()=>{
   const faixaId = await salvar("faixas",faixa);
   await entrar(vendedor);
@@ -150,7 +225,26 @@ test("histórico e proposta sobrevivem a alterações de perfil e mensalidade",a
   const resultado = {status:"ok",data:"2026-03-01",valida_ate:"2026-03-08",base:"b",regional:"r",nome_regional:"Região",
     tabela:"t",nome_tabela:"Tabela",categoria:"c",veiculo,faixa:[0,10000],participacao:{tipo:"percentual",bps:750},
     cobra_rastreador:true,adesao_original_centavos:990,adesao_final_centavos:990,planos:[{plano:"p",mensalidade_final_centavos:1234}]};
-  await db.query("select * from emitir_cotacao($1,$2,$3)",[n.id,vendedor,JSON.stringify(resultado)]);
+  const emitir = (dados:object)=>db.query("select * from emitir_cotacao($1,$2,$3)",[n.id,vendedor,JSON.stringify(dados)]);
+  for (const alteracao of [{categoria:"cm"},{planos:[{plano:"pm"}]},{planos:[{plano:"ausente"}]}]) {
+    await db.exec("savepoint incompatibilidade");
+    await expect(emitir({...resultado,...alteracao})).rejects.toMatchObject({code:"P3002"});
+    await db.exec("rollback to incompatibilidade");
+  }
+  await db.exec("set local time zone 'Pacific/Kiritimati'");
+  const {rows:[hoje,amanha]} = await db.query<{data:string;valida_ate:string}>(`
+    select (d+i)::text as data, (d+i+7)::text as valida_ate
+    from (select (now() at time zone 'America/Sao_Paulo')::date as d) base,
+    generate_series(0,1) i order by i`);
+  await db.exec("savepoint futuro");
+  await expect(emitir({...resultado,...amanha})).rejects.toMatchObject({code:"23514"});
+  await db.exec("rollback to futuro");
+  expect(await ler("select id from cotacoes")).toEqual([]);
+  expect(await ler("select cotacao_id from propostas")).toEqual([]);
+  await db.exec("savepoint atual");
+  await emitir({...resultado,...hoje});
+  await db.exec("rollback to atual");
+  await emitir(resultado);
   await db.exec("set role authenticated");
   await entrar(admin);
   const sql = "select retrato,token from cotacoes join propostas on cotacao_id=id";
@@ -160,3 +254,34 @@ test("histórico e proposta sobrevivem a alterações de perfil e mensalidade",a
   await db.exec("update perfis set nome='Novo nome',ativo=false where papel='vendedor'");
   expect(await ler(sql)).toEqual(antes);
 });
+
+test("diagnóstico identifica o legado e a 006 preserva cotação, proposta e mensalidade",async()=>{
+  const legado = new PGlite({extensions:{btree_gist}});
+  try {
+    await prepararAte005(legado);
+    await legado.query("select set_config('test.uid',$1,false)",[admin]);
+    await legado.query("select salvar_configuracao('faixas',$1)",[
+      JSON.stringify({...faixa,mensalidades:[{plano_id:"pm",valor_centavos:100}]})]);
+    await legado.query("select set_config('test.uid',$1,false)",[vendedor]);
+    const veiculo = {tipo:"carro",placa:"ABC1234",marca:"Teste",modelo:"Teste",ano_modelo:2020,uf:"SP",valor_fipe_centavos:500};
+    const {rows:[n]} = await legado.query<{id:string}>("select criar_negociacao(null,null,$1,$2) id",[
+      JSON.stringify({nome:"Cliente",celular:"11912345678",email:"a@example.test"}),JSON.stringify(veiculo)]);
+    const resultado = {status:"ok",data:"9998-01-01",valida_ate:"9998-01-08",base:"b",veiculo,
+      regional:"r",nome_regional:"R",tabela:"t",nome_tabela:"T",categoria:"c",faixa:[0,10000],
+      participacao:{tipo:"fixa",valor_centavos:10},cobra_rastreador:false,
+      adesao_original_centavos:0,adesao_final_centavos:0,planos:[{plano:"pm",mensalidade_final_centavos:100}]};
+    await legado.query("select * from emitir_cotacao($1,$2,$3)",[n.id,vendedor,JSON.stringify(resultado)]);
+    const historico = `select md5(row(q,p,m)::text) as resumo from cotacoes q
+      join propostas p on p.cotacao_id=q.id cross join mensalidades m`;
+    const antes = (await legado.query(historico)).rows;
+    expect(antes).toHaveLength(1);
+    const contagens = await legado.exec(readFileSync("supabase/diagnosticos/006_datas_e_planos.sql","utf8"));
+    expect(contagens[1].rows).toMatchObject([{futuras_na_emissao:1,propostas_inconsistentes:1}]);
+    expect(contagens[2].rows).toMatchObject([{mensalidades_incompativeis:1}]);
+    expect(contagens[3].rows).toMatchObject([{faixas_sem_plano_disponivel:1}]);
+    await legado.exec(migracao006);
+    expect((await legado.query(historico)).rows).toEqual(antes);
+  } finally {
+    await legado.close();
+  }
+},60000);

@@ -12,6 +12,7 @@ type Resposta = { erro: string } | { id: string };
 
 function falha(codigo?: string): Resposta {
   switch (codigo) {
+    case "P3002": return {erro:"O tipo do plano deve corresponder ao da categoria em todas as mensalidades vinculadas."};
     case "42501": return {erro:"Acesso negado. Preserve o próprio acesso e o último administrador ativo."};
     case "23P01": return {erro:"Já existe uma faixa que inclui parte desses valores para a categoria."};
     case "23505": return {erro:"Registro duplicado. Confira a vigência ou a ordem dos itens."};

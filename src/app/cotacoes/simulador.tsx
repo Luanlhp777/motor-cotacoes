@@ -36,7 +36,7 @@ export function Simulador({ id, data, inicial }: { id: string; data: string; ini
   }}>
     <fieldset disabled={pendente} key={p?.versao ?? "inicial"}>
       <section className="caixa secao ajustes">
-        <label>Data da cotação<input name="data" type="date" required defaultValue={p?.resultado.data ?? data}/></label>
+        <label>Data da cotação<input name="data" type="date" required max={data} defaultValue={p?.resultado.data ?? data}/></label>
         {ok && <>
           <label>Cupom<select name="cupom" defaultValue={p.resultado.planos[0].cupom_pct ?? ""}>
             <option value="">Sem desconto</option>

@@ -67,7 +67,32 @@ beforeEach(() => {
   db.emitir.mockReturnValue({single:db.single});
   db.single.mockResolvedValue({data:{cotacao_id:id,token_proposta:"interno"}});
 });
-afterEach(() => { vi.unstubAllEnvs(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
+
+test.each(["calcular","emitir"])("recusa futuro antes da consulta e da gravação (%s)",async acao=>{
+  vi.useFakeTimers({toFake:["Date"]});
+  vi.setSystemTime(new Date("2027-01-01T02:59:59.999Z"));
+  const f = formulario();
+  f.set("data","2027-01-01");
+  f.set("acao",acao);
+  expect((await processar(id,f)).erro).toMatch(/futura/);
+  expect(db.rpc).not.toHaveBeenCalled();
+  expect(db.createClient).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["2027-01-01T03:00:00Z","2027-01-01","2027-01-08"],
+  ["2026-01-01T02:59:59.999Z","2025-12-31","2026-01-07"],
+  ["2026-01-01T03:00:00Z","2024-02-29","2024-03-07"],
+])("R25 permite hoje e o passado em Brasília (%s)",async (agora,data,validade)=>{
+  vi.useFakeTimers({toFake:["Date"]});
+  vi.setSystemTime(new Date(agora));
+  const f = formulario();
+  f.set("data",data);
+  expect((await preparar(f)).resultado.valida_ate).toBe(validade);
+  await expect(processar(id,f)).rejects.toThrow("redirect /cotacoes/");
+  expect(db.emitir).toHaveBeenCalledOnce();
+});
 
 test("data padrão usa Brasília na virada de dia UTC", () => {
   expect(hojeBrasilia(new Date("2026-10-01T02:59:59Z"))).toBe("2026-09-30");

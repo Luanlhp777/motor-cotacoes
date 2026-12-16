@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
-import type { PlanoCotado } from "../domain/cotacao";
+import { validade, type PlanoCotado } from "../domain/cotacao";
+import { dataValida } from "../domain/cotacao/validacao";
 import type { contexto } from "./consultas";
 import { hojeBrasilia, type Retrato } from "./cotador";
 
@@ -8,6 +9,7 @@ import { hojeBrasilia, type Retrato } from "./cotador";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 type CotacaoPublica = {
+  emitida_em: string;
   status: string; valida_ate: string; estado: string; validade: string;
   numero: number; data: string; cliente: string; vendedor: string; whatsapp: string;
   marca: string; modelo: string; ano: number | null; uf: string | null; fipe: number;
@@ -17,7 +19,7 @@ type Consulta = { status: string; revogada_em: string | null; cotacao: CotacaoPu
 
 const campos = `
   status,revogada_em,cotacao:cotacoes!inner(
-    status,valida_ate,estado:retrato->>status,validade:retrato->>valida_ate,
+  status,emitida_em,valida_ate,estado:retrato->>status,validade:retrato->>valida_ate,
     numero:retrato->numero,data:retrato->>data,cliente:retrato->cliente->>nome,
     vendedor:retrato->vendedor->>nome,whatsapp:retrato->vendedor->>whatsapp,
     marca:retrato->veiculo->>marca,modelo:retrato->veiculo->>modelo,
@@ -26,8 +28,13 @@ const campos = `
     bps:retrato->participacao->bps,rastreador:retrato->cobra_rastreador,planos:retrato->planos
   )`;
 
-function vigente(data: string, hoje: string) {
-  return /^\d{4}-\d{2}-\d{2}$/.test(data) && data >= hoje;
+function vigente(c: { data:string; valida_ate:string; emitida_em:string }) {
+  if (!dataValida(c.data) || !dataValida(c.valida_ate) || typeof c.emitida_em !== "string") return false;
+  const emissao = new Date(c.emitida_em);
+  const hoje = hojeBrasilia();
+  // Uma emissão originalmente pós-datada não se torna válida com a passagem dos dias.
+  return Number.isFinite(emissao.getTime()) && c.data <= hojeBrasilia(emissao)
+    && c.data <= hoje && c.valida_ate === validade(c.data) && hoje <= c.valida_ate;
 }
 
 function dinheiro(n: number) {
@@ -82,7 +89,7 @@ export async function buscarProposta(token: string): Promise<Proposta | null> {
     if (error || !data || data.status !== "ok" || data.revogada_em !== null) return null;
     const c = data.cotacao;
     if (!c || c.status !== "ok" || c.estado !== "ok" || c.validade !== c.valida_ate ||
-      !vigente(c.validade, hojeBrasilia())) return null;
+        !vigente(c)) return null;
     return apresentar(c);
   } catch {
     // Não registrar o token, a URL da consulta ou o conteúdo comercial.
@@ -109,7 +116,7 @@ export async function linkParaVendedor(
   { db, vendedor }: Awaited<ReturnType<typeof contexto>>, id: string, r: Retrato,
 ): Promise<string | null> {
   if (vendedor.papel !== "vendedor" || !vendedor.ativo || r.cotado_por !== vendedor.id ||
-      r.status !== "ok" || !vigente(r.valida_ate, hojeBrasilia())) return null;
+      r.status !== "ok" || !vigente(r)) return null;
   const origem = origemPublica();
   if (!origem) return null;
   const { data, error } = await db.from("propostas").select("token,status,revogada_em")

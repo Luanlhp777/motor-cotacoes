@@ -57,6 +57,7 @@ export interface Tabela extends Item {
 }
 
 export interface Plano extends Item {
+  tipo_veiculo: TipoVeiculo;
   ordem: number;
   regionais: string[];
   composicao: Record<string, {

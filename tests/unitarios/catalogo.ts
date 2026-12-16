@@ -7,7 +7,7 @@ export const entrada: EntradaCotacao = {
 
 function plano(id: string, ordem: number): Plano {
   return {
-    id, nome: "Plano " + id, ordem, regionais: ["r"],
+    id, nome: "Plano " + id, tipo_veiculo: "carro", ordem, regionais: ["r"],
     composicao: {
       r: {
         servicos: [{ servico: "b", detalhe: "20 km" }, { servico: "a" }],

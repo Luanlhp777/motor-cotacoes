@@ -18,7 +18,7 @@ const plano = {
 const planos = [plano, { ...plano, plano:"interno-plano-2", nome:"Integral", selecionado:true, mensalidade_final_centavos:26890,
   adicionais_centavos:3000, adicionais:[{id:"interno-extra",nome:"Vidros",marcado:true,preco_centavos:3000},
     {id:"interno-extra2",nome:"Extra oculto",marcado:false,preco_centavos:1500}]}];
-const c = { status:"ok",estado:"ok",validade:dia(7),valida_ate:dia(7),data:dia(0),numero:45,
+const c = { status:"ok",estado:"ok",validade:dia(7),valida_ate:dia(7),data:dia(0),numero:45,emitida_em:new Date().toISOString(),
   cliente:"Renata Exemplo", vendedor:"Daniel Teste", whatsapp:"+5511990000000",
   marca:"Aurora",modelo:"Horizonte Touring 1.6 Automático",ano:2022,uf:"SP",
   fipe:7820000,participacao:320000,bps:null,rastreador:false,planos,

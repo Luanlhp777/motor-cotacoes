@@ -6,7 +6,7 @@ import { classificar } from "./veiculo";
 export type * from "./tipos";
 export { normalizar } from "./veiculo";
 
-function validade(data: string): string {
+export function validade(data: string): string {
   const dia = new Date(data + "T00:00:00Z");
   dia.setUTCDate(dia.getUTCDate() + 7);
   return dia.toISOString().split("T")[0];

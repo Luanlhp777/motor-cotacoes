@@ -6,6 +6,22 @@ function cotar(campos: Partial<EntradaCotacao> = {}, catalogo = criarCatalogo())
   return calcularCotacao({ ...entrada, ...campos }, catalogo);
 }
 
+test.each(["carro","moto","caminhao"] as const)("R12 e R13 exigem tipos compatíveis para %s",tipo=>{
+  const c = criarCatalogo();
+  c.categorias = [{...c.categorias[0],tipo_veiculo:tipo}];
+  const [incompativel,compativel] = c.planos;
+  incompativel.tipo_veiculo = tipo === "carro" ? "moto" : "carro";
+  compativel.tipo_veiculo = tipo;
+  c.tabelas[0].faixas[0].mensalidades.simples = 0;
+  expect(cotar({tipo},c)).toMatchObject({status:"ok",planos:[{plano:"simples",mensalidade_original_centavos:0}]});
+  expect(cotar({tipo,plano:"completo"},c)).toMatchObject({codigo:"plano_indisponivel"});
+  compativel.regionais = [];
+  expect(cotar({tipo},c)).toMatchObject({codigo:"sem_plano_na_faixa"});
+  compativel.regionais = ["r"];
+  compativel.tipo_veiculo = incompativel.tipo_veiculo;
+  expect(cotar({tipo},c)).toMatchObject({codigo:"sem_plano_na_faixa"});
+});
+
 test.each([
   { data: "2023-02-29" }, { data: "01/02/2024" }, { marca: "---" }, { modelo: "" },
   { tipo: "barco" }, { ano_modelo: -1 }, { valor_fipe_centavos: -1 },

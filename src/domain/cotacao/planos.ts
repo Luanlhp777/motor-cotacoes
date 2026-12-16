@@ -11,7 +11,8 @@ export function calcularPlanos(
   entrada: EntradaCotacao, catalogo: Catalogo, regional: string, faixa: Faixa, adesao: number,
 ): PlanoCotado[] | ErroCotacao {
   const disponiveis = catalogo.planos
-    .filter(p => p.regionais.includes(regional) && faixa.mensalidades[p.id] != null)
+    .filter(p => p.tipo_veiculo === entrada.tipo &&
+      p.regionais.includes(regional) && faixa.mensalidades[p.id] != null)
     .sort((a, b) => a.ordem - b.ordem);
   if (!disponiveis.length) return erro("sem_plano_na_faixa", "Nenhum plano na faixa.");
   if (entrada.plano != null && !disponiveis.some(p => p.id === entrada.plano)) {

@@ -4,6 +4,7 @@ import { calcularCotacao, type Catalogo, type Cotacao, type ForaDaTabela, type E
 import { campo, centavos, Invalido, validarId, type Negociacao } from "./dados";
 import type { contexto } from "./consultas";
 import { gravarCotacao } from "../lib/supabase/emissao";
+import { dataValida } from "../domain/cotacao/validacao";
 
 type Contexto = Awaited<ReturnType<typeof contexto>>;
 export type Retrato = RegistroCotacao & {
@@ -46,11 +47,14 @@ function ajustes(form: FormData, catalogo: Catalogo) {
 export async function cotar({ vendedor, db }: Contexto, n: Negociacao, form: FormData, emitir = false): Promise<Resposta> {
   try {
     if (!vendedor.base_id || !vendedor.base) return { erro: "Base comercial indisponível." };
+    const dataCotacao = campo(form, "data");
+    if (!dataValida(dataCotacao)) return { erro: "Informe uma data de cotação válida." };
+    if (dataCotacao > hojeBrasilia()) return { erro: "A data da cotação não pode ser futura." };
     const { data, error } = await db.rpc("catalogo_cotacao");
     if (error || !data) return { erro: "Não foi possível consultar o catálogo. Tente novamente." };
     const catalogo: Catalogo = data;
     const entrada: EntradaCotacao = {
-      ...n.veiculo, base: vendedor.base_id, data: campo(form, "data"), ...ajustes(form, catalogo),
+      ...n.veiculo, base: vendedor.base_id, data: dataCotacao, ...ajustes(form, catalogo),
     };
     const resultado = calcularCotacao(entrada, catalogo);
     if (resultado.status === "erro") return { erro: resultado.mensagem };
