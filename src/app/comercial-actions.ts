@@ -40,7 +40,7 @@ export async function salvarCadastro(_: Estado, form: FormData): Promise<Estado>
     const consulta = id
       ? tabela.update(dados).eq("vendedor_id", vendedor.id).eq("id", id)
       : tabela.insert({
-        ...dados, vendedor_id: vendedor.id,
+        ...dados, // O banco atribui o responsável com auth.uid().
         ...(tipo === "veiculos" ? { cliente_id: validarId(campo(form, "cliente_id")) } : {}),
       });
     const { error, data } = await consulta.select("id").single();

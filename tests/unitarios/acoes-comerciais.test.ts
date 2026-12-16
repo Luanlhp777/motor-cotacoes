@@ -70,9 +70,10 @@ test("criação chama apenas RPC com IDs selecionados sem vendedor, base ou etap
   expect(db.insert).not.toHaveBeenCalled();
 });
 
-test("cadastro avulso usa identidade da sessão e edição filtra proprietário", async () => {
+test("cadastro avulso delega o responsável à sessão do banco e edição filtra proprietário", async () => {
   expect((await salvarCadastro({},dados())).sucesso).toBeTruthy();
-  expect(db.insert).toHaveBeenCalledWith({nome:"Cliente", email:"a@example.test", celular:"11912345678", vendedor_id:perfil.id});
+  expect(db.insert).toHaveBeenCalledWith({nome:"Cliente", email:"a@example.test", celular:"11912345678"});
+  expect(db.insert.mock.calls[0][0]).not.toHaveProperty("vendedor_id");
   expect((await salvarCadastro({},dados({id}))).sucesso).toBeTruthy();
   expect(db.update).toHaveBeenCalledWith({nome:"Cliente",email:"a@example.test",celular:"11912345678"});
   expect(db.eq).toHaveBeenCalledWith("vendedor_id",perfil.id);

@@ -12,13 +12,13 @@ insert into public.perfis (id,nome,base_id,whatsapp) values
 insert into public.clientes (id,vendedor_id,nome,celular,email) values
   ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001',
    'Cliente A','11999999999','privado@example.test');
-insert into public.veiculos (id,vendedor_id,cliente_id,placa,tipo,marca,modelo,valor_fipe_centavos)
+insert into public.veiculos (id,vendedor_id,cliente_id,placa,tipo,marca,modelo,valor_fipe_centavos,ano_modelo,uf)
 values ('30000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001',
-        '20000000-0000-4000-8000-000000000001','ABC1234','carro','Marca','Modelo',100);
-insert into public.etapas_funil (id,nome,ordem) values ('teste','Teste',99);
+        '20000000-0000-4000-8000-000000000001','ABC1234','carro','Marca','Modelo',100,2020,'SP');
+insert into public.etapas_funil (id,nome,ordem) values ('novo_lead','Teste',99) on conflict (id) do nothing;
 insert into public.negociacoes (id,vendedor_id,cliente_id,veiculo_id,etapa_id)
 values ('40000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001',
-        '20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','teste');
+        '20000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001','novo_lead');
 
 do $$
 declare
@@ -79,7 +79,7 @@ declare
   vendedor uuid := '10000000-0000-4000-8000-000000000001';
   resultado jsonb := '{
     "data":"2026-01-01","valida_ate":"2026-01-08","base":"teste","status":"ok",
-    "veiculo":{"placa":"ABC1234","tipo":"carro","marca":"Marca","modelo":"Modelo","valor_fipe_centavos":100},
+    "veiculo":{"placa":"ABC1234","tipo":"carro","marca":"Marca","modelo":"Modelo","valor_fipe_centavos":100,"ano_modelo":2020,"uf":"SP"},
     "regional":"r","nome_regional":"R","tabela":"t","nome_tabela":"T","categoria":"c",
     "faixa":[0,100],"participacao":{"tipo":"fixa","bps":null,"valor_centavos":10},
     "cobra_rastreador":false,"adesao_original_centavos":0,"adesao_final_centavos":0,
